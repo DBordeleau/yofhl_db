@@ -6,7 +6,9 @@ import { LEAGUE_TAG } from './cache-tags';
 
 // Each screenplay airs in a week of its own unless the test names one: only one published episode may hold a week.
 let lastWeek = 1;
-const screenplay = (title: string, player: boolean | string = false, week = ++lastWeek) => `---\ntitle: ${title}\nseason: 2027\nweek: ${week}\n---\n${player ? `>> ${player === true ? 'player "Player One"' : player}\n` : ''}DON: Welcome to the show.\n\nRON: Good evening.`;
+// `between` goes after Don's welcome; a null season leaves season: out of the front matter
+const screenplay = (title: string, player: boolean | string = false, week = ++lastWeek, { season = 2027 as number | null, between = '' } = {}) =>
+    `---\ntitle: ${title}\n${season === null ? '' : `season: ${season}\n`}week: ${week}\n---\n${player ? `>> ${player === true ? 'player "Player One"' : player}\n` : ''}DON: Welcome to the show.\n${between}\nRON: Good evening.`;
 
 test('publishing and real Next data caching against disposable Postgres', async t => {
     let network = 0;
@@ -367,9 +369,8 @@ test('publishing and real Next data caching against disposable Postgres', async 
         }
     });
     // an episode whose flashbacks each copy one line, and the cut in `blocks` before it
-    const flashingBack = (title: string, week: number, blocks: [header: string, cut?: string][], { season = 2027, cue }: { season?: number; cue?: string } = {}) =>
-        `---\ntitle: ${title}\nseason: ${season}\nweek: ${week}\n---\n${cue ? `>> ${cue}\n` : ''}DON: Welcome to the show.\n`
-        + blocks.map(([header, cut]) => `\n${header}\n${cut ? `>> ${cut}\n` : ''}RON: Back then.\n[end flashback]\n`).join('') + '\nRON: Good evening.';
+    const flashingBack = (title: string, week: number, blocks: [header: string, cut?: string][], { season = 2027, cue }: { season?: number | null; cue?: string } = {}) =>
+        screenplay(title, cue ?? false, week, { season, between: blocks.map(([header, cut]) => `\n${header}\n${cut ? `>> ${cut}\n` : ''}RON: Back then.\n[end flashback]\n`).join('') });
     const aired = async (slug: string) => (await data.getPublishedEpisode(slug))!;
     await t.test('Publish copies the past week’s team and player snapshots for a flashback’s cuts, and the viewer gets them with the episode', async () => {
         const past = apply(await saveEpisodeRecord({ id: null, slug: 'flashback-source', script: screenplay('Week seventy', 'player "Player One" Reapers', 70), publish: true }));
