@@ -364,4 +364,58 @@ test('publishing and real Next data caching against disposable Postgres', async 
             else assert.deepEqual(publish, { error: draft }, cue);
         }
     });
+    // an episode whose flashbacks each copy one line, and the cut in `blocks` before it
+    const flashingBack = (title: string, week: number, blocks: [header: string, cut?: string][], { season = 2027, cue }: { season?: number; cue?: string } = {}) =>
+        `---\ntitle: ${title}\nseason: ${season}\nweek: ${week}\n---\n${cue ? `>> ${cue}\n` : ''}DON: Welcome to the show.\n`
+        + blocks.map(([header, cut]) => `\n${header}\n${cut ? `>> ${cut}\n` : ''}RON: Back then.\n[end flashback]\n`).join('') + '\nRON: Good evening.';
+    const aired = async (slug: string) => (await data.getPublishedEpisode(slug))!;
+    await t.test('Publish copies the past week’s team and player snapshots for a flashback’s cuts, and the viewer gets them with the episode', async () => {
+        const past = apply(await saveEpisodeRecord({ id: null, slug: 'flashback-source', script: screenplay('Week seventy', 'player "Player One" Reapers', 70), publish: true }));
+        const source = await aired('flashback-source');
+        await client.exec(`update league.team_management set name = 'Carolina Harvest' where franchise_id = 9`);
+        league.expire(LEAGUE_TAG);
+        // the team renamed since week 70 passes under its old name inside the flashback, and its new one outside
+        const script = flashingBack('Week seventy-two', 72, [['[flashback: week 70]', 'team Scythes "Back then"']], { cue: 'team Harvest' });
+        apply(await saveEpisodeRecord({ id: null, slug: 'flashback-cut', script, publish: true }));
+        const before = league.queries();
+        const episode = await aired('flashback-cut');
+        assert.equal(league.queries(), before + 1, 'the flashback snapshots come with the episode');
+        assert.deepEqual(episode.flashbackSnapshots, { '2027 week 70': { teams: source.teams, players: source.players } });
+        assert.equal(source.teams?.find(team => team.id === 9)?.name, 'Carolina Scythes');
+        assert.equal(episode.teams?.find(team => team.id === 9)?.name, 'Carolina Harvest');
+        const unknown = await saveEpisodeRecord({ id: null, slug: 'flashback-unknown', script: flashingBack('Unknown', 73, [['[flashback: week 70]', 'team Harvest']]), publish: true });
+        assert.match('error' in unknown ? unknown.error : '', /^Line 9: No team matches “Harvest”/, 'a flashback cue is checked against its week’s team snapshot');
+        // moved to week 74, the week-70 episode finds no other week 70 to copy
+        const self = await saveEpisodeRecord({ id: past.id, slug: 'flashback-source', script: flashingBack('Week seventy', 74, [['[flashback: week 70]', 'player "Player One"']]), publish: true });
+        assert.deepEqual(self, { error: 'Line 8: [flashback: week 70] copies from 2027 week 70, but no other episode is published as that week.' });
+    });
+    await t.test('Publish copies a past season’s week and the pilot, skips a week with no cuts, and every later publish keeps each copy and adds a newly named week', async () => {
+        const missing = await saveEpisodeRecord({ id: null, slug: 'next-season', script: flashingBack('Next season', 3, [['[flashback: 2027 week 71]', 'team HH']], { season: 2028 }), publish: true });
+        assert.deepEqual(missing, { error: 'Line 8: [flashback: 2027 week 71] copies from 2027 week 71, but no other episode is published as that week.' });
+        const blocks: [string, string?][] = [['[flashback: 2027 week 70]', 'player "Player One" Reapers'], ['[flashback: 2027 week 71]'], ['[flashback: pilot]', 'player "Tom Wilson" NPD']];
+        const options = { season: 2028, cue: 'player "Player One"' };
+        const saved = apply(await saveEpisodeRecord({ id: null, slug: 'next-season', script: flashingBack('Next season', 3, blocks, options), publish: true }));
+        const source = await aired('flashback-source');
+        const pilot = data.pilotEpisode();
+        const copied = { '2027 week 70': { teams: source.teams, players: source.players }, pilot: { teams: pilot.teams, players: pilot.players } };
+        assert.deepEqual((await aired('next-season')).flashbackSnapshots, copied);
+        assert.deepEqual([(await aired('next-season')).players?.[0].fpts, source.players?.[0].fpts], [999, 200], 'the flashback quotes last season’s line');
+        // week 70's episode is edited by hand; the copy stays as it aired
+        await client.exec(`update league.coachs_corner_episodes set players = '[]' where slug = 'flashback-source'`);
+        const added: [string, string?][] = [...blocks, ['[flashback: 2027 week 72]', 'team Harvest']];
+        apply(await saveEpisodeRecord({ id: saved.id, slug: 'next-season', script: flashingBack('Next season', 3, added, options), publish: true }));
+        const weekSeventyTwo = await aired('flashback-cut');
+        const updated = { ...copied, '2027 week 72': { teams: weekSeventyTwo.teams, players: weekSeventyTwo.players } };
+        assert.deepEqual((await aired('next-season')).flashbackSnapshots, updated, 'Update keeps the weeks it copied and copies the new one');
+        apply(await unpublishEpisodeRecord(saved.id));
+        apply(await saveEpisodeRecord({ id: saved.id, slug: 'next-season', script: 'unfinished' }));
+        apply(await saveEpisodeRecord({ id: saved.id, slug: 'next-season', script: flashingBack('Next season', 3, added, options), publish: true }));
+        assert.deepEqual((await aired('next-season')).flashbackSnapshots, updated, 'a draft save and publishing again keep them too');
+    });
+    await t.test('a flashback to a week with no team snapshot skips its team cue check and copies no team snapshot', async () => {
+        const teamless = apply(await saveEpisodeRecord({ id: null, slug: 'flashback-teamless', script: screenplay('No teams', false, 76), publish: true }));
+        await client.query('update league.coachs_corner_episodes set teams = null where id = $1', [teamless.id]);
+        apply(await saveEpisodeRecord({ id: null, slug: 'flashback-to-teamless', script: flashingBack('Teamless', 77, [['[flashback: week 76]', 'team Nowhere']]), publish: true }));
+        assert.deepEqual((await aired('flashback-to-teamless')).flashbackSnapshots, { '2027 week 76': { teams: null, players: [] } });
+    });
 });

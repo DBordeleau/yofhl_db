@@ -201,27 +201,46 @@ test('the header lapel is worn for the flashback, lapel: none drops the episode�
     assert.deepEqual(lapels('[flashback: week 4]', head()), [null, null, null, null, null]);
 });
 
-test('the monitor shows static for the whole flashback, ignores cuts in the copied lines, and gets its graphic back after', () => {
+test('the monitor shows static on entering a flashback until its first copied cut, which carries its week and clicks, and the present comes back silently', () => {
     const episode = episodeFrom(`${head()}>> team HH "This week"
 DON: This week.
 
 [flashback: week 4]
->> matchup HH 41.5 NPD 38
 RON: Who's he going to get in a trade?
+>> matchup HH 41.5 NPD 38
+DON: He's sitting right there.
 [end flashback]
 
-RON: Back to now.`);
+RON: Back to now.
+
+[flashback: 2026 week 12]
+>> team NPD "Last season"
+DON: Last season.
+[end flashback]
+
+[flashback: pilot]
+>> team HH "Opening week"
+RON: The pilot.
+[end flashback]`);
     assert.deepEqual(episode.diagnostics, []);
     const tl = episode.timeline;
     const [span] = tl.flashbacks!;
-    const graphic = (t: number) => tl.monitor[frameAt(tl, t).monitor].value;
+    const cut = (t: number) => tl.monitor[frameAt(tl, t).monitor];
+    const graphic = (t: number) => cut(t).value;
     assert.deepEqual(graphic(middle(tl.lines[0])), { type: 'team', team: 'HH', caption: 'This week' });
-    for (const t of [span.t0, middle(tl.lines[1]), span.t1 - 1]) assert.deepEqual(graphic(t), { type: 'static' });
+    for (const t of [span.t0, middle(tl.lines[1])]) assert.deepEqual(graphic(t), { type: 'static' });
+    const copied = cut(middle(tl.lines[2]));
+    assert.deepEqual(copied.value, { type: 'matchup', home: 'HH', away: 'NPD', homeScore: '41.5', awayScore: '38', caption: undefined });
+    assert.equal(copied.flashbackWeek, '2027 week 4', 'a header without a season is in this episode’s season');
     assert.deepEqual(graphic(span.t1), { type: 'team', team: 'HH', caption: 'This week' });
-    assert.ok(!tl.monitor.some(cut => cut.value.type === 'matchup'));
+    assert.equal(cut(span.t1).flashbackWeek, undefined, 'the present’s graphic resolves against this episode');
+    assert.deepEqual(tl.monitor.filter(key => key.flashbackWeek !== undefined).map(key => key.flashbackWeek), ['2027 week 4', '2026 week 12', 'pilot']);
+    const clicks = episode.audioCues.filter(c => c.id === 'monitor').map(c => c.t);
+    assert.ok(clicks.includes(copied.t), 'a copied cut plays the TV-switch sound');
+    assert.ok(!clicks.includes(span.t0) && !clicks.includes(span.t1));
 });
 
-test('players cited only by graphics inside a flashback aren’t this episode’s players', () => {
+test('each flashback week reports the players and teams its copied cuts name, apart from this episode’s', () => {
     const episode = episodeFrom(`${head()}>> player "Tom Wilson" Lali hearts "This week"
 DON: This week.
 
@@ -229,12 +248,30 @@ DON: This week.
 >> player "Nico Hischier" Lali hearts "Back then"
 RON: Who's he going to get in a trade?
 >> player "Tom Wilson" Lali hearts "Back then"
-DON: He's sitting right there.
+DON: He's sitting right there. [>> team Grim]
 [end flashback]
 
-RON: Back to now.`);
+RON: Back to now. [>> team HH]
+
+[flashback: 2027 week 4]
+>> gap "Jack Hughes" "Nico Hischier"
+DON: Again.
+[end flashback]
+
+[flashback: pilot]
+RON: No cuts.
+[end flashback]`);
     assert.deepEqual(episode.diagnostics, []);
     assert.deepEqual(episode.playerRefs, [{ name: 'Tom Wilson' }]);
+    assert.deepEqual(episode.teamRefs, [{ ref: 'Lali', line: 6 }, { ref: 'HH', line: 16 }]);
+    assert.deepEqual(episode.flashbackWeeks, [
+        {
+            key: '2027 week 4', source: { season: 2027, week: 4 }, header: '[flashback: week 4]', line: 9, cuts: 4,
+            playerRefs: [{ name: 'Nico Hischier' }, { name: 'Tom Wilson' }, { name: 'Jack Hughes' }],
+            teamRefs: [{ ref: 'Lali', line: 10 }, { ref: 'Lali', line: 12 }, { ref: 'Grim', line: 13 }],
+        },
+        { key: 'pilot', source: { pilot: true }, header: '[flashback: pilot]', line: 23, cuts: 0, playerRefs: [], teamRefs: [] },
+    ], 'two flashbacks to one week share it');
 });
 
 test('after [end flashback] both hosts’ gestures, Don’s wardrobe, the lapel and the shot are what they were before it', () => {

@@ -108,6 +108,24 @@ export interface Flashback {
     /** the events inside it, from `from` up to but not including `to` */
     from: number;
     to: number;
+    /** the key of the week it copies from (see FlashbackWeek); null when the header or the front matter can't say which */
+    week: string | null;
+}
+
+/** One past week a script's flashbacks copy from. Two flashbacks to the same week share one. */
+export interface FlashbackWeek {
+    /** its key in an episode's flashback snapshots (GLOSSARY.md): "2027 week 4", or "pilot" */
+    key: string;
+    /** the published episode Publish copies from: that season and week, or the bundled pilot */
+    source: { season: number; week: number } | { pilot: true };
+    /** the first header naming it, as written, and its line */
+    header: string;
+    line: number;
+    /** how many monitor cuts its blocks copy */
+    cuts: number;
+    /** the players and teams those cuts name, which resolve against its flashback snapshot */
+    playerRefs: PlayerRef[];
+    teamRefs: TeamRef[];
 }
 
 export interface Script {
@@ -116,8 +134,10 @@ export interface Script {
     /** in script order, never overlapping */
     flashbacks: Flashback[];
     diagnostics: Diagnostic[];
-    /** every team the graphics name, in script order; the teams module checks them against a team list */
+    /** every team this week's graphics name, in script order; the teams module checks them against a team list. A flashback's are its week's. */
     teamRefs: TeamRef[];
+    /** the weeks the flashbacks copy from, in script order */
+    flashbackWeeks: FlashbackWeek[];
 }
 
 /** whether `script.events[index]` sits inside a flashback, so it's another week's material */
@@ -600,6 +620,13 @@ const parseFlashbackSource = (raw: string): FlashbackSource | null => {
     return m[1] ? { season: Number(m[1]), week: Number(m[2]) } : { week: Number(m[2]) };
 };
 
+/** the week a source names, a header without a season being in this episode's; null when neither names the season */
+const flashbackWeek = (source: FlashbackSource, meta: Meta): Pick<FlashbackWeek, 'key' | 'source'> | null => {
+    if ('pilot' in source) return { key: 'pilot', source };
+    const season = source.season ?? meta.season;
+    return season === undefined ? null : { key: `${season} week ${source.week}`, source: { season, week: source.week } };
+};
+
 /** how far back a source is from this episode, as the tag reads it, or why it can't be counted */
 const flashbackTag = (meta: Meta, source: FlashbackSource): { tag: string } | { error: string } => {
     if (meta.week === undefined) return { error: 'A flashback counts back from this week. Add week: to the front matter.' };
@@ -636,7 +663,12 @@ export function parseScript(source: string): Script {
     const reporter = (line: number) => (severity: Diagnostic['severity'], message: string) =>
         diagnostics.push({ line, severity, message });
     const named: TeamRef[] = [];
-    const teamRefs = (line: number) => (refs: string[]) => { for (const ref of refs) named.push({ ref, line }); };
+    // a flashback's teams are its week's, checked against its flashback snapshot instead
+    const weeks = new Map<string, FlashbackWeek>();
+    const teamRefs = (line: number) => (refs: string[]) => {
+        const week = flashback?.week ? weeks.get(flashback.week) : undefined;
+        for (const ref of refs) if (!flashback) named.push({ ref, line }); else week?.teamRefs.push({ ref, line });
+    };
 
     // front matter
     if (lines[0]?.trim() === '---') {
@@ -689,7 +721,7 @@ export function parseScript(source: string): Script {
 
     const flashbacks: Flashback[] = [];
     let flashback: Flashback | null = null;
-    const openFlashback = (header: string, line: number) => {
+    const openFlashback = (header: string, written: string, line: number) => {
         const report = reporter(line);
         if (flashback) { report('error', `A flashback can’t start inside another. Close the one on line ${flashback.line} with [end flashback] first.`); return; }
         const [sourceText, ...options] = header.split(',');
@@ -700,7 +732,9 @@ export function parseScript(source: string): Script {
             const counted = flashbackTag(meta, source);
             if ('error' in counted) report('error', counted.error); else tag = counted.tag;
         }
-        const block: Flashback = { line, source, tag, from: events.length, to: events.length };
+        const week = source && flashbackWeek(source, meta);
+        if (week && !weeks.has(week.key)) weeks.set(week.key, { ...week, header: written, line, cuts: 0, playerRefs: [], teamRefs: [] });
+        const block: Flashback = { line, source, tag, from: events.length, to: events.length, week: week?.key ?? null };
         flashback = block;
         for (const option of options) {
             const kv = option.trim().match(/^([a-z]+)\s*:\s*(.+)$/i);
@@ -751,7 +785,7 @@ export function parseScript(source: string): Script {
         const opening = trimmed.match(FLASHBACK_OPEN_RE);
         if (opening || FLASHBACK_CLOSE_RE.test(trimmed)) {
             closeLine();
-            if (opening) openFlashback(opening[1], lineNo);
+            if (opening) openFlashback(opening[1], opening[0], lineNo);
             else if (flashback) closeFlashback(flashback);
             else report('error', 'There’s an [end flashback] with no [flashback: …] open.');
             continue;
@@ -802,9 +836,27 @@ export function parseScript(source: string): Script {
     if (!meta.title) diagnostics.push({ line: 1, severity: 'error', message: 'Give the episode a title in the front matter: title: Draft and opening matchups.' });
     if (!events.some(e => e.kind === 'line')) diagnostics.push({ line: 1, severity: 'error', message: 'The script has no dialogue yet.' });
 
+    // each week's copied cuts and the players they cite
+    for (const week of weeks.values()) {
+        const cuts = flashbacks.filter(block => block.week === week.key).flatMap(block => monitorGraphics(events.slice(block.from, block.to)));
+        week.cuts = cuts.length;
+        week.playerRefs = citedPlayers(cuts);
+    }
+
     diagnostics.sort((a, b) => a.line - b.line);
-    return { meta, events, flashbacks, diagnostics, teamRefs: named };
+    return { meta, events, flashbacks, diagnostics, teamRefs: named, flashbackWeeks: [...weeks.values()] };
 }
+
+/** the graphics events cut to, in order */
+const monitorGraphics = (events: ScriptEvent[]): Graphic[] => events.flatMap(e =>
+    (e.kind === 'stage' ? e.cues : e.parts.flatMap(p => (p.kind === 'cue' ? [p.cue] : []))).flatMap(c => (c.type === 'monitor' ? [c.graphic] : [])));
+
+/** the players graphics cite, first citation first */
+const citedPlayers = (graphics: Graphic[]): PlayerRef[] => {
+    const refs = new Map<string, PlayerRef>();
+    for (const graphic of graphics) for (const ref of graphicPlayers(graphic)) if (!refs.has(refKey(ref))) refs.set(refKey(ref), ref);
+    return [...refs.values()];
+};
 
 export const hasErrors = (script: Script) => script.diagnostics.some(d => d.severity === 'error');
 
@@ -821,16 +873,22 @@ export const graphicPlayers = (graphic: Graphic): PlayerRef[] => {
     return [];
 };
 
+/** the teams one graphic names, as written */
+export const graphicTeams = (graphic: Graphic): string[] => {
+    switch (graphic.type) {
+        case 'team': return [graphic.team];
+        case 'matchup': case 'compare': return [graphic.home, graphic.away];
+        case 'pick': case 'stat': case 'numbers': case 'player': case 'wire': return graphic.team ? [graphic.team] : [];
+        case 'split': return graphic.sides.map(side => side.team);
+        case 'standings': return graphic.rows.map(row => row.team);
+        case 'list': return graphic.rows.flatMap(row => (row.team ? [row.team] : []));
+        default: return [];
+    }
+};
+
 /** the same player cited twice: names compare loosely, ids exactly */
 export const refKey = (ref: PlayerRef) => `${normalizePlayerName(ref.name).toLowerCase()}#${ref.id ?? ''}`;
 
-/** players named by graphics, first citation first, for looking up headshots and stats; a flashback's graphics never show, so they cite no one */
-export const playerRefs = (script: Script): PlayerRef[] => {
-    const refs = new Map<string, PlayerRef>();
-    for (const [index, e] of script.events.entries()) {
-        if (replayed(script, index)) continue;
-        const cues = e.kind === 'stage' ? e.cues : e.parts.flatMap(p => (p.kind === 'cue' ? [p.cue] : []));
-        for (const c of cues) if (c.type === 'monitor') for (const ref of graphicPlayers(c.graphic)) if (!refs.has(refKey(ref))) refs.set(refKey(ref), ref);
-    }
-    return [...refs.values()];
-};
+/** players named by this week's graphics, first citation first, for looking up headshots and stats; a flashback's cite its week's players (FlashbackWeek) */
+export const playerRefs = (script: Script): PlayerRef[] =>
+    citedPlayers(monitorGraphics(script.events.filter((_, index) => !replayed(script, index))));

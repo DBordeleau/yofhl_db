@@ -61,7 +61,7 @@ Use the existing catalog only. No new art or sound is made in this workflow; if 
 - **Effects:** `[fx: don happy 4s]` (daisies and sparkles with a twinkle), `[fx: don shocked 800ms]` (silent burst); either host. `sfx:` horn, whistle, buzzer, organ, sting, thud, desk-pound. Desk hit: `[don: pound-ready, 220ms]` then `[don: pound, sfx: desk-pound, 480ms]`.
 - **Camera:** `cam:` wide, don, ron, close don, close ron, monitor, auto.
 - **Monitor:** off, bars, static, logo, title, team, matchup (add `final` for completed), pick, stat (`with "Player"` for a headshot), list, standings, compare, numbers, gap, player. Syntax in `docs/coachs-corner.md#monitor-graphics`.
-- **Flashback:** `[flashback: week N, don: <gesture>]` … `[end flashback]` replays 1–8 lines copied from an approved past episode, in that week's wardrobe and lapel. Syntax, tag rules and when to use one in `docs/coachs-corner.md#flashbacks`.
+- **Flashback:** `[flashback: week N, don: <gesture>]` … `[end flashback]` replays 1–8 lines copied from an approved past episode, in that week's wardrobe and lapel. Copied monitor cuts show that week's teams and player cards as they aired; Publish copies them from the past episode, so write nothing new for them. Copy the cut that was on screen when the copied lines start, at the top of the block, or the monitor shows static until the first copied cut. Syntax, tag rules and when to use one in `docs/coachs-corner.md#flashbacks`.
 
 Put each graphic where its subject is introduced, not at the end of the line that reads its score. A long speech generally needs a talking pose (point, thumbs, angry, rest), not a single-image pose like `lean`.
 

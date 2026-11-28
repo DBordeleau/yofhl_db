@@ -1,10 +1,11 @@
 import { sql } from 'drizzle-orm';
 import { rows } from '../data/db';
-import { COACHS_CORNER_TAG, episodeTag, getPlayerSnapshot, type Episode } from '../data/coachs-corner';
+import { COACHS_CORNER_TAG, episodeTag, getPlayerSnapshot, pilotEpisode, type Episode } from '../data/coachs-corner';
 import { episodeFrom } from './episode';
 import { snapshotMessage } from './player-snapshot';
+import type { FlashbackWeek } from './script';
 import { loadStudioTeams } from './studio-teams';
-import { findPlayer, teamDiagnostics } from './teams';
+import { findPlayer, teamDiagnostics, type FlashbackSnapshots } from './teams';
 
 export interface EpisodeInput { id: number | null; slug: string; script: string; publish?: boolean }
 export interface EpisodeWrite { id: number; slug: string; oldSlug: string | null; publicChanged: boolean }
@@ -29,6 +30,17 @@ const violatedUnique = (error: unknown): string | null => {
 };
 const PUBLISHED_WEEK = 'coachs_corner_one_published_week';
 
+/** A flashback week's copy of the snapshots it aired with: the bundled pilot's, or the one other episode published as that season and week. */
+const copyFlashbackWeek = async (week: FlashbackWeek, self: number | null): Promise<FlashbackSnapshots[string] | null> => {
+    if ('pilot' in week.source) {
+        const { teams, players } = pilotEpisode();
+        return { teams, players };
+    }
+    const [found] = await rows<FlashbackSnapshots[string]>(sql`select teams, players from league.coachs_corner_episodes
+        where season = ${week.source.season} and week = ${week.source.week} and published_at is not null and id <> ${self ?? 0}`);
+    return found ?? null;
+};
+
 // Called only by authenticated server actions. Keeping writes here also lets the
 // actual SQL and cache effects be tested against disposable Postgres.
 export async function saveEpisodeRecord(input: EpisodeInput): Promise<SaveResult> {
@@ -45,28 +57,40 @@ export async function saveEpisodeRecord(input: EpisodeInput): Promise<SaveResult
     const slugYear = /^(\d{4})-/.exec(slug)?.[1];
     if (publish && slugYear && Number(slugYear) !== season) return { error: `The slug starts with ${slugYear}, but the episode is about season ${season ?? '(none)'}. Start it with the season year, the year the season ends in.` };
     // An episode keeps the snapshots it aired with (docs/adr/0013): a publish fetches only the players the stored
-    // rows don't resolve, and the studio team list only when no team snapshot is stored. A draft save writes neither.
+    // rows don't resolve, the studio team list only when no team snapshot is stored, and only the flashback weeks
+    // (docs/adr/0012) with cuts that no flashback snapshot is stored for. A draft save writes none of them.
     let snapshot: string | null = null;
     let teamSnapshot: string | null = null;
+    let flashbackSnapshots: string | null = null;
     if (publish) {
-        const [stored] = input.id === null ? [] : await rows<Pick<Episode, 'players' | 'teams'>>(sql`
-            select players, teams from league.coachs_corner_episodes where id = ${input.id}`);
+        const [stored] = input.id === null ? [] : await rows<Pick<Episode, 'players' | 'teams' | 'flashbackSnapshots'>>(sql`
+            select players, teams, flashback_snapshots as "flashbackSnapshots" from league.coachs_corner_episodes where id = ${input.id}`);
         const kept = stored?.players ?? [];
         const missing = episode.playerRefs.filter(ref => !findPlayer(kept, ref));
+        const weeks = episode.flashbackWeeks.filter(week => week.cuts > 0 && !stored?.flashbackSnapshots?.[week.key]);
         // Resolve before the write. A failed stats or team lookup must leave the live episode
         // intact; optional NHL headshots fall back to Fantrax portraits.
-        const [added, teams] = await Promise.all([
+        const [added, teams, copies] = await Promise.all([
             missing.length ? getPlayerSnapshot(episode.statsSeason, missing) : null,
             stored?.teams ?? loadStudioTeams(),
+            Promise.all(weeks.map(week => copyFlashbackWeek(week, input.id))),
         ]);
-        // a team cue is checked against the team snapshot the episode will show, so a stale editor tab can't publish an unknown team
-        const teamErrors = teamDiagnostics(teams, episode.teamRefs);
+        const unfound = weeks.filter((_, i) => !copies[i]);
+        if (unfound.length) return { error: unfound.map(week => `Line ${week.line}: ${week.header} copies from ${week.key}, but no other episode is published as that week.`).join(' ') };
+        const flashbacks: FlashbackSnapshots = { ...stored?.flashbackSnapshots, ...Object.fromEntries(weeks.map((week, i) => [week.key, copies[i]!])) };
+        // a team cue is checked against the team snapshot it will show, so a stale editor tab can't publish an unknown team;
+        // a flashback's against its week's, unless that week has none
+        const teamErrors = [...teamDiagnostics(teams, episode.teamRefs), ...episode.flashbackWeeks.flatMap(week => {
+            const aired = flashbacks[week.key]?.teams;
+            return aired ? teamDiagnostics(aired, week.teamRefs) : [];
+        })].sort((a, b) => a.line - b.line);
         if (teamErrors.length) return { error: teamErrors.map(d => `Line ${d.line}: ${d.message}`).join(' ') };
         // a namesake cited by bare name is never published by guess
         const ambiguous = added?.diagnostics.filter(d => d.kind === 'ambiguous') ?? [];
         if (ambiguous.length) return { error: ambiguous.map(d => snapshotMessage(d, episode.statsSeason).message).join(' ') };
         snapshot = JSON.stringify([...kept, ...added?.players ?? []]);
         teamSnapshot = JSON.stringify(teams);
+        flashbackSnapshots = Object.keys(flashbacks).length ? JSON.stringify(flashbacks) : null;
     }
     try {
         const [row] = input.id !== null ? await rows<EpisodeWrite>(sql`
@@ -78,14 +102,15 @@ export async function saveEpisodeRecord(input: EpisodeInput): Promise<SaveResult
                     duration_ms = ${summary.runtime}, updated_at = now(),
                     players = case when ${publish} then ${snapshot}::jsonb else e.players end,
                     teams = case when ${publish} then ${teamSnapshot}::jsonb else e.teams end,
+                    flashback_snapshots = case when ${publish} then ${flashbackSnapshots}::jsonb else e.flashback_snapshots end,
                     -- an edit keeps the original air date, so a fixed-up old episode never jumps ahead of the latest
                     published_at = case when ${publish} then coalesce(p.published_at, now()) else null end
                 from previous p where e.id = p.id and (${publish} or p.published_at is null)
                 returning e.id, e.slug, p.slug as "oldSlug", (${publish} or p.published_at is not null) as "publicChanged"
             ) select * from changed`)
             : await rows<EpisodeWrite>(sql`
-                insert into league.coachs_corner_episodes (slug, title, season, week, script, duration_ms, players, teams, published_at)
-                values (${slug}, ${title}, ${season}, ${week}, ${input.script}, ${summary.runtime}, ${snapshot}::jsonb, ${teamSnapshot}::jsonb,
+                insert into league.coachs_corner_episodes (slug, title, season, week, script, duration_ms, players, teams, flashback_snapshots, published_at)
+                values (${slug}, ${title}, ${season}, ${week}, ${input.script}, ${summary.runtime}, ${snapshot}::jsonb, ${teamSnapshot}::jsonb, ${flashbackSnapshots}::jsonb,
                     case when ${publish} then now() else null end)
                 returning id, slug, null::text as "oldSlug", ${publish}::boolean as "publicChanged"`);
         // The condition lives in the UPDATE, not a separate check: a stale editor
