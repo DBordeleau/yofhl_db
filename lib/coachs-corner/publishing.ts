@@ -3,10 +3,10 @@ import { rows } from '../data/db';
 import { COACHS_CORNER_TAG, episodeTag, getPlayerSnapshot, pilotEpisode, type Episode } from '../data/coachs-corner';
 import { episodeFrom } from './episode';
 import { snapshotMessage } from './player-snapshot';
-import { graphicPlayers, graphicTeams, type FlashbackWeek } from './script';
+import { graphicPlayers, graphicTeams, type FlashbackWeek, type FlashbackWeekKey } from './script';
 import type { Timeline } from './timeline';
 import { loadStudioTeams } from './studio-teams';
-import { findPlayer, teamDiagnostics, type FlashbackSnapshots, type StudioPlayer } from './teams';
+import { findPlayer, teamDiagnostics, type FlashbackSnapshot, type FlashbackSnapshots, type StudioPlayer } from './teams';
 
 export interface EpisodeInput { id: number | null; slug: string; script: string; publish?: boolean }
 export interface EpisodeWrite { id: number; slug: string; oldSlug: string | null; publicChanged: boolean }
@@ -24,11 +24,11 @@ export function publicationEffects(change: EpisodeWrite) {
 }
 
 const cleanSlug = (raw: string) => raw.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').slice(0, 80).replace(/^-+|-+$/g, '');
-/** the unique constraint or index a write broke ('' when the driver doesn't name it), or null for any other error */
-const violatedUnique = (error: unknown): string | null => {
+/** the unique violation a write hit, with the constraint or index it broke when the driver names one; null for any other error */
+const uniqueViolation = (error: unknown): { constraint?: string } | null => {
     if (!error || typeof error !== 'object') return null;
-    if ('code' in error && error.code === '23505') return 'constraint' in error && typeof error.constraint === 'string' ? error.constraint : '';
-    return 'cause' in error ? violatedUnique(error.cause) : null;
+    if ('code' in error && error.code === '23505') return 'constraint' in error && typeof error.constraint === 'string' ? { constraint: error.constraint } : {};
+    return 'cause' in error ? uniqueViolation(error.cause) : null;
 };
 const PUBLISHED_WEEK = 'coachs_corner_one_published_week';
 
@@ -38,7 +38,7 @@ const cutCount = (n: number) => `${n} ${n === 1 ? 'cut' : 'cuts'} will show stat
  * snapshot and the cut names a team, or the week's player snapshot lacks a player the cut cites.
  */
 const staticFlashbackNotices = (monitor: Timeline['monitor'], flashbacks: FlashbackSnapshots): string[] => {
-    const weeks = new Map<string, { teamless: Set<number>; lacking: Set<number>; missing: Set<string> }>();
+    const weeks = new Map<FlashbackWeekKey, { teamless: Set<number>; lacking: Set<number>; missing: Set<string> }>();
     for (const cut of monitor) {
         if (typeof cut.flashbackWeek !== 'string') continue;
         const copy = flashbacks[cut.flashbackWeek];
@@ -62,12 +62,12 @@ const staticFlashbackNotices = (monitor: Timeline['monitor'], flashbacks: Flashb
 };
 
 /** A flashback week's copy of the snapshots it aired with: the bundled pilot's, or the one other episode published as that season and week. */
-const copyFlashbackWeek = async (week: FlashbackWeek, self: number | null): Promise<FlashbackSnapshots[string] | null> => {
+const copyFlashbackWeek = async (week: FlashbackWeek, self: number | null): Promise<FlashbackSnapshot | null> => {
     if ('pilot' in week.source) {
         const { teams, players } = pilotEpisode();
         return { teams, players };
     }
-    const [found] = await rows<FlashbackSnapshots[string]>(sql`select teams, players from league.coachs_corner_episodes
+    const [found] = await rows<FlashbackSnapshot>(sql`select teams, players from league.coachs_corner_episodes
         where season = ${week.source.season} and week = ${week.source.week} and published_at is not null and id <> ${self ?? 0}`);
     return found ?? null;
 };
@@ -153,14 +153,14 @@ export async function saveEpisodeRecord(input: EpisodeInput): Promise<SaveResult
         // cannot save a draft over an episode another tab just published.
         return row ? { ...row, notices } : { error: 'This episode is published or no longer exists. Reload it and use “Update published episode” to change a live episode.' };
     } catch (error) {
-        const violated = violatedUnique(error);
-        if (violated === PUBLISHED_WEEK) {
+        const violation = uniqueViolation(error);
+        if (violation?.constraint === PUBLISHED_WEEK) {
             const [holder] = await rows<{ title: string; slug: string }>(sql`select title, slug from league.coachs_corner_episodes
                 where season = ${season} and week = ${week} and published_at is not null and id <> ${input.id ?? 0} limit 1`);
             const named = holder ? `“${holder.title}” (${holder.slug})` : 'Another episode';
             return { error: `${named} is already published as ${season} week ${week}. Unpublish it or change this episode’s week first.` };
         }
-        if (violated !== null) return { error: `Another episode already uses the slug “${slug}”.` };
+        if (violation) return { error: `Another episode already uses the slug “${slug}”.` };
         throw error;
     }
 }

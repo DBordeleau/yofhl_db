@@ -93,6 +93,9 @@ export interface Diagnostic {
 /** where a flashback's lines were first said: a week of this season or an earlier one, or the pilot */
 export type FlashbackSource = { week: number; season?: number } | { pilot: true };
 
+/** A flashback week's key in an episode's flashback snapshots (GLOSSARY.md): "2027 week 4", or "pilot" for the bundled pilot. */
+export type FlashbackWeekKey = `${number} week ${number}` | 'pilot';
+
 /** A [flashback: …] … [end flashback] block: earlier lines copied in, played as the past. */
 export interface Flashback {
     /** the script line of its [flashback: …] header */
@@ -108,14 +111,13 @@ export interface Flashback {
     /** the events inside it, from `from` up to but not including `to` */
     from: number;
     to: number;
-    /** the key of the week it copies from (see FlashbackWeek); null when the header or the front matter can't say which */
-    week: string | null;
+    /** the key of the week it copies from; null when the header or the front matter can't say which */
+    week: FlashbackWeekKey | null;
 }
 
 /** One past week a script's flashbacks copy from. Two flashbacks to the same week share one. */
 export interface FlashbackWeek {
-    /** its key in an episode's flashback snapshots (GLOSSARY.md): "2027 week 4", or "pilot" */
-    key: string;
+    key: FlashbackWeekKey;
     /** the published episode Publish copies from: that season and week, or the bundled pilot */
     source: { season: number; week: number } | { pilot: true };
     /** the first header naming it, as written, and its line */
@@ -669,7 +671,7 @@ export function parseScript(source: string): Script {
         diagnostics.push({ line, severity, message });
     const named: TeamRef[] = [];
     // a flashback's teams are its week's, checked against its flashback snapshot instead
-    const weeks = new Map<string, FlashbackWeek>();
+    const weeks = new Map<FlashbackWeekKey, FlashbackWeek>();
     const seasonless: { block: Flashback; header: string }[] = [];
     const teamRefs = (line: number) => (refs: string[]) => {
         const week = flashback?.week ? weeks.get(flashback.week) : undefined;
