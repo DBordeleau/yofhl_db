@@ -187,7 +187,7 @@ export default function ScriptEditor({ episode, teams, banners = [] }: { episode
                     </button>
                     {episode.publishedAt && <button type="button" onClick={unpublish} disabled={pending} className="min-h-11 rounded-xl px-3 text-sm font-bold text-ink-soft hover:text-ink">Unpublish</button>}
                     {episode.id && <button type="button" onClick={remove} disabled={pending} className="ml-auto min-h-11 rounded-xl px-3 text-sm font-bold text-rink-red hover:bg-[#fde8eb]">Delete</button>}
-                    {message && <span role="status" className={`text-sm font-semibold ${message.tone === 'error' ? 'text-rink-red' : message.tone === 'notice' ? 'text-[#8A5A00]' : 'text-[#1E7A4D]'}`}>{message.text}</span>}
+                    {message && <span role="status" className={`text-sm font-semibold ${message.tone === 'error' ? 'text-rink-red' : message.tone === 'notice' ? 'text-rink-blue' : 'text-[#1E7A4D]'}`}>{message.text}</span>}
                 </div>
 
                 <div className="mt-4 rounded-2xl border border-line bg-white p-4" aria-live="polite">
