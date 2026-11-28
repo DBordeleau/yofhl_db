@@ -1,3 +1,176 @@
 #!/bin/sh
-# Rejects pushes of branches not named <type>/<issue>-<slug>. Enabled by `npm install` (core.hooksPath).
-exec node "$(git rev-parse --show-toplevel)/scripts/git/branch-name.mjs"
+# Two checks on each remote branch a push would create or update:
+#
+# 1. The branch must be named <type>/<issue>-<slug>. scripts/git/branch-name.mjs
+#    does this check, and its test sits beside it.
+# 2. When the pushed commit has a TESTING-SEAMS.md, each test file the push adds
+#    must sit under a path that file lists. The file states its format at its top.
+#    A push to a remote that has none of its commits skips this check.
+#
+# Enabled by `npm install` (core.hooksPath). Deletions and tags pass.
+# Override once with --no-verify.
+
+# git sends the push lines on stdin once, and both checks read them.
+push_lines=$(cat)
+
+printf '%s\n' "$push_lines" | node "$(git rev-parse --show-toplevel)/scripts/git/branch-name.mjs"
+status=$?
+
+SEAMS_FILE=TESTING-SEAMS.md
+remote=$1
+
+# Test file patterns are globs for case, never for the filesystem.
+set -f
+
+# The two line forms the hook reads, and a loose match that catches a typo in either.
+PATTERNS_LINE='^Test file patterns:( `[^` ]+`)+$'
+PATTERNS_LIKE='^[[:space:]]*test file pattern'
+PATTERNS_EXAMPLE='Test file patterns: `*.test.ts` `test_*.py`'
+PATH_LINE='^- Path: `[^`/ ][^`]*/`$'
+PATH_LIKE='^[[:space:]]*[-*+][[:space:]]*path[[:space:]]*:'
+PATH_EXAMPLE='- Path: `tests/`'
+
+# read_seams TEXT
+# Sets patterns and paths from a testing seams file's text. When a line the
+# hook reads is missing or malformed, sets problem, bad_line and example instead.
+read_seams() {
+	problem= bad_line= example=$PATTERNS_EXAMPLE
+	pattern_lines=$(printf '%s\n' "$1" | grep -i "$PATTERNS_LIKE")
+	path_lines=$(printf '%s\n' "$1" | grep -i "$PATH_LIKE")
+
+	if [ -z "$pattern_lines" ]; then
+		problem='has no test file patterns line.'
+		return
+	fi
+	bad_line=$(printf '%s\n' "$pattern_lines" | grep -Ev "$PATTERNS_LINE" | head -n 1)
+	if [ -n "$bad_line" ]; then
+		problem="has a test file patterns line the hook can't read:"
+		return
+	fi
+	bad_line=$(printf '%s\n' "$path_lines" | grep -Ev "$PATH_LINE" | grep . | head -n 1)
+	if [ -n "$bad_line" ]; then
+		problem="has a path line the hook can't read:"
+		example=$PATH_EXAMPLE
+		return
+	fi
+
+	patterns=$(printf '%s\n' "$pattern_lines" | sed 's/^Test file patterns://' | tr -d '`')
+	paths=$(printf '%s\n' "$path_lines" | sed 's/^- Path: `\(.*\)`$/\1/')
+}
+
+# is_test FILE: FILE's name matches a test file pattern.
+is_test() {
+	name=${1##*/}
+	for pat in $patterns; do
+		case $name in
+		$pat) return 0 ;;
+		esac
+	done
+	return 1
+}
+
+# under_listed_path FILE: FILE sits under a listed path. The paths are one per
+# line, since a path can hold spaces.
+under_listed_path() {
+	while IFS= read -r path; do
+		[ -n "$path" ] || continue
+		case $1 in
+		"$path"*) return 0 ;;
+		esac
+	done <<EOF
+$paths
+EOF
+	return 1
+}
+
+# find_bases LOCAL REMOTE
+# Sets fresh to a pushed commit the remote doesn't have yet, or to nothing
+# when the remote has every commit up to LOCAL. Sets bases to the commits the
+# remote has that the push is measured against: REMOTE when git has it, and
+# each commit the remote has that a fresh commit sits on, which includes the
+# tip of a branch the push merges.
+find_bases() {
+	if git remote | grep -qxF -- "$remote"; then
+		theirs="--remotes=$remote"
+	else
+		theirs=--remotes
+	fi
+	known=
+	if git cat-file -e "$2^{commit}" 2>/dev/null; then
+		known=$2
+	fi
+	fresh=$(git rev-list -n 1 "$1" --not $known $theirs)
+	bases=$(printf '%s\n' $known
+		git rev-list --boundary "$1" --not $known $theirs | sed -n 's/^-//p')
+}
+
+# added_outside LOCAL BASE...
+# Prints each test file present at LOCAL, absent at every BASE, and under no
+# listed path. A moved file is absent at its new path, so it counts.
+added_outside() {
+	pushed=$1
+	shift
+	files=$(git -c core.quotePath=false ls-tree -r --name-only "$pushed" |
+		while IFS= read -r file; do
+			if is_test "$file" && ! under_listed_path "$file"; then
+				printf '%s\n' "$file"
+			fi
+		done)
+	for base in "$@"; do
+		[ -n "$files" ] || return 0
+		files=$(printf '%s\n' "$files" | sed "s|^|$base:|" |
+			git cat-file --batch-check | sed -n "s|^$base:\\(.*\\) missing\$|\\1|p")
+	done
+	[ -z "$files" ] || printf '%s\n' "$files"
+}
+
+# check_seams BRANCH LOCAL REMOTE
+check_seams() {
+	seams=$(git show "$2:$SEAMS_FILE" 2>/dev/null) || return 0
+	read_seams "$(printf '%s\n' "$seams" | tr -d '\r')"
+	if [ -n "$problem" ]; then
+		echo "Push rejected: the $SEAMS_FILE in '$1' $problem" >&2
+		[ -z "$bad_line" ] || printf '  %s\n' "$bad_line" >&2
+		echo "Write it as: $example" >&2
+		status=1
+		return
+	fi
+
+	find_bases "$2" "$3"
+	# A push of commits the remote already has adds no file.
+	[ -n "$fresh" ] || return 0
+	# With no base, every old test file would count as added. ADR 0014 has
+	# nothing fail on the day a repo adopts the file, so the check passes.
+	if [ -z "$bases" ]; then
+		echo "Skipped the $SEAMS_FILE check on '$1', because the remote has none of its commits to measure the push against." >&2
+		return 0
+	fi
+	offending=$(added_outside "$2" $bases)
+	[ -n "$offending" ] || return 0
+
+	echo "Push rejected: '$1' adds test files outside the paths $SEAMS_FILE lists:" >&2
+	printf '%s\n' "$offending" | sed 's/^/  /' >&2
+	echo "The listed paths are:" >&2
+	printf '%s\n' "$paths" | sed 's/^/  /' >&2
+	echo "Move each test to a listed testing seam. If none fits, stop and report it." >&2
+	status=1
+}
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+	case "$remote_ref" in
+	refs/heads/*) ;;
+	*) continue ;;
+	esac
+
+	# An all-zero local sha means this line deletes the remote branch.
+	case "$local_sha" in
+	*[!0]*) ;;
+	*) continue ;;
+	esac
+
+	check_seams "${remote_ref#refs/heads/}" "$local_sha" "$remote_sha"
+done <<PUSH
+$push_lines
+PUSH
+
+exit $status
