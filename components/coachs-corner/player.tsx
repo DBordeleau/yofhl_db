@@ -10,7 +10,7 @@ import { CAST } from '@/lib/coachs-corner/cast';
 import { markEpisodeSeen } from '@/lib/coachs-corner/seen';
 import type { Episode } from '@/lib/coachs-corner/episode';
 import { INTRO_MS, lineAtTime, type Timeline } from '@/lib/coachs-corner/timeline';
-import type { StudioBanner, StudioPlayer, StudioTeam } from '@/lib/coachs-corner/teams';
+import type { FlashbackSnapshots, StudioBanner, StudioPlayer, StudioTeam } from '@/lib/coachs-corner/teams';
 import { createShowAudio, type ShowAudio } from './audio';
 import Studio, { TitleCard } from './studio';
 import { useShow, type Show } from './use-show';
@@ -96,6 +96,8 @@ export interface PlayerProps {
     episodeKey?: string;
     teams: StudioTeam[];
     players?: StudioPlayer[];
+    /** a published episode's flashback snapshots; without them its flashback cuts show static */
+    flashbacks?: FlashbackSnapshots | null;
     banners?: StudioBanner[];
     /** "page" listens for keyboard shortcuts anywhere; "focus" only while the player has focus */
     keys?: 'page' | 'focus';
@@ -109,7 +111,7 @@ export interface PlayerProps {
     share?: ShareCard;
 }
 
-export default function Player({ episode, episodeKey, teams, players = [], banners = [], keys = 'page', cue, onLine, nextHref, audio: suppliedAudio, share }: PlayerProps) {
+export default function Player({ episode, episodeKey, teams, players = [], flashbacks, banners = [], keys = 'page', cue, onLine, nextHref, audio: suppliedAudio, share }: PlayerProps) {
     const tl = episode.timeline;
     const [ownAudio] = useState(() => createShowAudio());
     const audio = suppliedAudio ?? ownAudio;
@@ -272,7 +274,7 @@ export default function Player({ episode, episodeKey, teams, players = [], banne
             <div className={styles.presentation}>
                 <div className={styles.frame}>
                     <audio ref={theme} src={THEME_URL} preload="auto" />
-                    <Studio episode={episode} frame={frame} jumped={show.jumped} teams={teams} players={players} banners={banners} started={started} playing={playing} bumper={show.bumper} fullscreen={isFullscreen} />
+                    <Studio episode={episode} frame={frame} jumped={show.jumped} teams={teams} players={players} flashbacks={flashbacks} banners={banners} started={started} playing={playing} bumper={show.bumper} fullscreen={isFullscreen} />
 
                     {!started && <TitleCard episode={episode} />}
                     {!started && (

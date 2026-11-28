@@ -1,4 +1,4 @@
-import type { Diagnostic, PlayerRef, TeamRef } from './script';
+import { graphicPlayers, graphicTeams, type Diagnostic, type FlashbackWeekKey, type Graphic, type PlayerRef, type TeamRef } from './script';
 
 // Scripts refer to teams loosely: an abbreviation (HH), an owner's first name (Jeremy), the full team name
 // or a word from it (Hooterville). Every surface resolves them here, against a studio team list (GLOSSARY.md):
@@ -90,4 +90,35 @@ export interface StudioBanner {
 export const findPlayer = (players: StudioPlayer[], ref: PlayerRef) => {
     const named = (p: StudioPlayer) => norm(p.name) === norm(ref.name);
     return (ref.id ? players.find(p => p.id === ref.id) ?? players.find(p => !p.id && named(p)) : players.find(named)) ?? null;
+};
+
+/** The teams and players one monitor cut draws from. */
+export interface Snapshots { teams: StudioTeam[]; players: StudioPlayer[] }
+
+/** One week's flashback snapshot (GLOSSARY.md): each half is null when that week's episode had none. */
+export interface FlashbackSnapshot { teams: StudioTeam[] | null; players: StudioPlayer[] | null }
+/** An episode's flashback snapshots, by week key. */
+export type FlashbackSnapshots = Partial<Record<FlashbackWeekKey, FlashbackSnapshot>>;
+
+/**
+ * What a flashback cut draws (docs/adr/0012): its week's flashback snapshot, or why the monitor shows static instead. It
+ * shows static when its week wasn't copied, when it names a team and the week has no team snapshot, or when the week's
+ * player snapshot lacks players it cites (`missing`).
+ */
+export type FlashbackCut = { shows: Snapshots } | { static: 'uncopied' } | { static: 'teamless' } | { static: 'lacking'; missing: PlayerRef[] };
+
+export const flashbackCut = (cut: { value: Graphic; flashbackWeek: FlashbackWeekKey | null }, flashbacks: FlashbackSnapshots | null | undefined): FlashbackCut => {
+    const week = cut.flashbackWeek === null ? undefined : flashbacks?.[cut.flashbackWeek];
+    if (!week) return { static: 'uncopied' };
+    if (!week.teams && graphicTeams(cut.value).length) return { static: 'teamless' };
+    const players = week.players ?? [];
+    const missing = graphicPlayers(cut.value).filter(ref => !findPlayer(players, ref));
+    return missing.length ? { static: 'lacking', missing } : { shows: { teams: week.teams ?? [], players } };
+};
+
+/** What a monitor cut resolves against: a cut outside a flashback gets the episode's own snapshots, and a flashback cut what flashbackCut draws, or nothing when it shows static. */
+export const snapshotsFor = (cut: { value: Graphic; flashbackWeek?: FlashbackWeekKey | null }, episode: Snapshots, flashbacks: FlashbackSnapshots | null | undefined): Snapshots | null => {
+    if (cut.flashbackWeek === undefined) return episode;
+    const drawn = flashbackCut({ value: cut.value, flashbackWeek: cut.flashbackWeek }, flashbacks);
+    return 'shows' in drawn ? drawn.shows : null;
 };

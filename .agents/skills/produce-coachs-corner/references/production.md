@@ -81,6 +81,8 @@ If database access fails, the command stops without replacing the packet. Missin
 
 A `[flashback: week N]` … `[end flashback]` block replays 1–8 lines copied from an approved past episode, with Don's wardrobe and the lapel from that week. Syntax, header options, tag rules and when to use one are in [Flashbacks](../../../../docs/coachs-corner.md#flashbacks).
 
+Monitor cuts copied into the block show as they aired that week: that week's team names, logos, colours, owners and player card stats. Publish copies them from the past episode's snapshots, so write no values for them, and `coachs:stats` doesn't capture their players. Copy each cut with the lines around it. If the monitor should match the past week from the first copied line, also copy the cut that was on screen in the past episode when the copied lines start, and put it at the top of the block; without it the monitor shows static until the first copied cut.
+
 ## Image work
 
 Choose the episode's wardrobe before selecting or generating poses. Follow [Don's wardrobes](../../../../docs/coachs-corner.md#dons-wardrobes) for the default, available variants and cue rules. Record the choice and any intentional costume changes in `brief.md`, and retain it in `handoff.md`.

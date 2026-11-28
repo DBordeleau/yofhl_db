@@ -2,7 +2,7 @@ import { compileAudioCues, type AudioCue } from './audio-cues';
 import { wardrobeOf } from './cast';
 import { episodeLabel } from './episode-label';
 import { pullQuote, type PullQuote } from './pull-quote';
-import { graphicPlayers, parseScript, playerRefs, refKey, statsSeason, type Diagnostic, type Meta, type PlayerRef, type TeamRef } from './script';
+import { graphicPlayers, parseScript, playerRefs, refKey, statsSeason, type Diagnostic, type FlashbackWeek, type Meta, type SeasonlessFlashback, type PlayerRef, type TeamRef } from './script';
 import { teamDiagnostics, type StudioTeam } from './teams';
 import { compile, frameAt, type Frame, type Timeline } from './timeline';
 import { INTRO_MS } from './transport';
@@ -51,8 +51,12 @@ export interface Episode {
     /** the episode's schedule slot: "Pilot" or "Week N" */
     label: string | null;
     playerRefs: PlayerRef[];
-    /** every team the graphics name, with its line */
+    /** every team this week's graphics name, with its line; a flashback's are its week's */
     teamRefs: TeamRef[];
+    /** the past weeks the flashbacks copy from, with the players and teams their copied cuts name */
+    flashbackWeeks: FlashbackWeek[];
+    /** flashbacks whose week can't be worked out: the header names no season and the front matter has no season: */
+    seasonlessFlashbacks: SeasonlessFlashback[];
     /** the season the player cards quote (GLOSSARY.md: player snapshot) */
     statsSeason: number | null;
     summary: ScriptSummary;
@@ -81,6 +85,8 @@ export function episodeFrom(source: string, { slug, teams }: EpisodeOptions = {}
         label: episodeLabel({ slug: slug ?? '', week: meta.week ?? null }),
         playerRefs: players,
         teamRefs: script.teamRefs,
+        flashbackWeeks: script.flashbackWeeks,
+        seasonlessFlashbacks: script.seasonlessFlashbacks,
         statsSeason: statsSeason(meta),
         summary: {
             title: meta.title || 'Untitled episode', season: meta.season ?? null, week: meta.week ?? null, date: meta.date ?? null,
@@ -92,6 +98,6 @@ export function episodeFrom(source: string, { slug, teams }: EpisodeOptions = {}
 /** Script-dated episodes (the pilot, local drafts) air at noon UTC on their front-matter date. */
 export const scriptAirDate = (date: string | null): string | null => date ? `${date}T12:00:00Z` : null;
 
-/** the line of the first graphic that cites a player, where diagnostics about that player belong */
+/** the line of this week's first graphic that cites a player, where diagnostics about that player belong */
 export const citationLine = (episode: Pick<Episode, 'timeline'>, ref: PlayerRef): number =>
-    episode.timeline.monitor.find(({ value }) => graphicPlayers(value).some(cited => refKey(cited) === refKey(ref)))?.line ?? 1;
+    episode.timeline.monitor.find(({ value, flashbackWeek }) => flashbackWeek === undefined && graphicPlayers(value).some(cited => refKey(cited) === refKey(ref)))?.line ?? 1;

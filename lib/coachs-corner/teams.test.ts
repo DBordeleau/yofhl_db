@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { findPlayer, findTeam, resolveTeams, teamDiagnostics, type StudioPlayer, type StudioTeam } from './teams';
+import { findPlayer, findTeam, resolveTeams, snapshotsFor, teamDiagnostics, type StudioPlayer, type StudioTeam } from './teams';
 
 const player = (id: string | undefined, name: string, fpts: number): StudioPlayer =>
     ({ ...(id === undefined ? {} : { id }), name, headshot: null, nhlTeam: 'VAN', positions: ['C'], season: 2026, fpts, fpg: 4, games: null });
@@ -74,4 +74,24 @@ test('unknown and ambiguous cues are errors on their line, with what to write in
     assert.deepEqual(diagnostics.map(d => [d.line, d.severity]), [[7, 'error'], [9, 'error']]);
     assert.equal(diagnostics[0].message, 'No team matches “Reaper”. Use an abbreviation (HH, Reapers, JAGR, HUNG, PVLS), an owner’s first name or a team name.');
     assert.equal(diagnostics[1].message, '“Nick” matches 2 teams: JAGR (Jagrtown Ice Fellas, Nick Brown), PVLS (Paddyville Lucifers, no owner). Use the abbreviation of the one you mean.');
+});
+
+test('a cut resolves against this episode’s snapshots, a flashback cut against its week’s, and a cut its week can’t show against nothing', () => {
+    const episode = { teams: [team(9, 'Grim', 'Carolina Grim', 'Brian Jones')], players: [player('0ab12', 'Tom Wilson', 372)] };
+    const weekFour = { teams: [team(9, 'Reapers', 'Carolina Reapers', 'Brian Jones')], players: [player('0ab12', 'Tom Wilson', 180)] };
+    const flashbacks = { '2027 week 4': weekFour, '2026 week 12': { teams: null, players: [player('0ab12', 'Tom Wilson', 290)] }, pilot: { teams: league, players: null } };
+    const card = { type: 'player' as const, player: { name: 'Tom Wilson' } };
+    const teamCard = { type: 'team' as const, team: 'Reapers' };
+    assert.equal(snapshotsFor({ value: card }, episode, flashbacks), episode);
+    assert.deepEqual(snapshotsFor({ value: teamCard, flashbackWeek: '2027 week 4' }, episode, flashbacks), weekFour);
+    assert.equal(snapshotsFor({ value: card, flashbackWeek: '2027 week 4' }, episode, null), null, 'an episode without flashback snapshots');
+    assert.equal(snapshotsFor({ value: card, flashbackWeek: '2027 week 2' }, episode, flashbacks), null, 'a week that wasn’t copied');
+    assert.equal(snapshotsFor({ value: card, flashbackWeek: null }, episode, flashbacks), null, 'a header naming no week');
+    // a week without a team snapshot still shows the cuts that name no team
+    assert.equal(snapshotsFor({ value: teamCard, flashbackWeek: '2026 week 12' }, episode, flashbacks), null);
+    assert.equal(findPlayer(snapshotsFor({ value: card, flashbackWeek: '2026 week 12' }, episode, flashbacks)!.players, card.player)?.fpts, 290);
+    // a player missing from the week's player snapshot
+    assert.equal(snapshotsFor({ value: card, flashbackWeek: 'pilot' }, episode, flashbacks), null);
+    assert.equal(snapshotsFor({ value: { type: 'player', player: { name: 'Nico Hischier' } }, flashbackWeek: '2027 week 4' }, episode, flashbacks), null);
+    assert.equal(snapshotsFor({ value: teamCard, flashbackWeek: 'pilot' }, episode, flashbacks)?.teams, league);
 });

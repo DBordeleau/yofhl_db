@@ -615,7 +615,13 @@ export const coachsCornerEpisodes = league.table('coachs_corner_episodes', {
     players: jsonb('players').$type<import('../lib/coachs-corner/teams').StudioPlayer[]>(),
     // the team snapshot (GLOSSARY.md): the studio team list as it was at Publish; null for drafts and older episodes
     teams: jsonb('teams').$type<import('../lib/coachs-corner/teams').StudioTeam[]>(),
+    // the flashback snapshots (GLOSSARY.md), copied at Publish from each past week a flashback cuts to (docs/adr/0012); null when none
+    flashbackSnapshots: jsonb('flashback_snapshots').$type<import('../lib/coachs-corner/teams').FlashbackSnapshots>(),
     publishedAt: timestamp('published_at', { withTimezone: true, mode: 'string' }),
     createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'string' }).notNull().defaultNow(),
-}, (t) => [index('coachs_corner_published').on(t.publishedAt)]);
+}, (t) => [
+    index('coachs_corner_published').on(t.publishedAt),
+    // a flashback header names a season and week, so only one published episode may hold each (docs/adr/0013); drafts can share
+    uniqueIndex('coachs_corner_one_published_week').on(t.season, t.week).where(sql`${t.publishedAt} is not null`),
+]);
