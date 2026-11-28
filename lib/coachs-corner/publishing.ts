@@ -1,10 +1,10 @@
 import { sql } from 'drizzle-orm';
 import { rows } from '../data/db';
-import { COACHS_CORNER_TAG, episodeTag, getPlayerSnapshot } from '../data/coachs-corner';
+import { COACHS_CORNER_TAG, episodeTag, getPlayerSnapshot, type Episode } from '../data/coachs-corner';
 import { episodeFrom } from './episode';
 import { snapshotMessage } from './player-snapshot';
 import { loadStudioTeams } from './studio-teams';
-import { teamDiagnostics } from './teams';
+import { findPlayer, teamDiagnostics } from './teams';
 
 export interface EpisodeInput { id: number | null; slug: string; script: string; publish?: boolean }
 export interface EpisodeWrite { id: number; slug: string; oldSlug: string | null; publicChanged: boolean }
@@ -21,10 +21,13 @@ export function publicationEffects(change: EpisodeWrite) {
 }
 
 const cleanSlug = (raw: string) => raw.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').slice(0, 80).replace(/^-+|-+$/g, '');
-const isUniqueViolation = (error: unknown): boolean => {
-    if (!error || typeof error !== 'object') return false;
-    return ('code' in error && error.code === '23505') || ('cause' in error && isUniqueViolation(error.cause));
+/** the unique constraint or index a write broke ('' when the driver doesn't name it), or null for any other error */
+const violatedUnique = (error: unknown): string | null => {
+    if (!error || typeof error !== 'object') return null;
+    if ('code' in error && error.code === '23505') return 'constraint' in error && typeof error.constraint === 'string' ? error.constraint : '';
+    return 'cause' in error ? violatedUnique(error.cause) : null;
 };
+const PUBLISHED_WEEK = 'coachs_corner_one_published_week';
 
 // Called only by authenticated server actions. Keeping writes here also lets the
 // actual SQL and cache effects be tested against disposable Postgres.
@@ -41,19 +44,30 @@ export async function saveEpisodeRecord(input: EpisodeInput): Promise<SaveResult
     // slugs lead with the season year (GLOSSARY.md), never Fantrax's start year; a slug with no year is fine
     const slugYear = /^(\d{4})-/.exec(slug)?.[1];
     if (publish && slugYear && Number(slugYear) !== season) return { error: `The slug starts with ${slugYear}, but the episode is about season ${season ?? '(none)'}. Start it with the season year, the year the season ends in.` };
-    // Resolve before the write. A failed stats or team lookup must leave the live episode
-    // intact; optional NHL headshots fall back to Fantrax portraits.
-    const [players, teams] = publish
-        ? await Promise.all([getPlayerSnapshot(episode.statsSeason, episode.playerRefs), loadStudioTeams()])
-        : [null, null];
-    // a team cue is checked against the live list it freezes, so a stale editor tab can't publish an unknown team
-    const teamErrors = teams ? teamDiagnostics(teams, episode.teamRefs) : [];
-    if (teamErrors.length) return { error: teamErrors.map(d => `Line ${d.line}: ${d.message}`).join(' ') };
-    // a namesake cited by bare name is never published by guess
-    const ambiguous = players?.diagnostics.filter(d => d.kind === 'ambiguous') ?? [];
-    if (ambiguous.length) return { error: ambiguous.map(d => snapshotMessage(d, episode.statsSeason).message).join(' ') };
-    const snapshot = players === null ? null : JSON.stringify(players.players);
-    const teamSnapshot = teams === null ? null : JSON.stringify(teams);
+    // An episode keeps the snapshots it aired with (docs/adr/0013): a publish fetches only the players the stored
+    // rows don't resolve, and the studio team list only when no team snapshot is stored. A draft save writes neither.
+    let snapshot: string | null = null;
+    let teamSnapshot: string | null = null;
+    if (publish) {
+        const [stored] = input.id === null ? [] : await rows<Pick<Episode, 'players' | 'teams'>>(sql`
+            select players, teams from league.coachs_corner_episodes where id = ${input.id}`);
+        const kept = stored?.players ?? [];
+        const missing = episode.playerRefs.filter(ref => !findPlayer(kept, ref));
+        // Resolve before the write. A failed stats or team lookup must leave the live episode
+        // intact; optional NHL headshots fall back to Fantrax portraits.
+        const [added, teams] = await Promise.all([
+            missing.length ? getPlayerSnapshot(episode.statsSeason, missing) : null,
+            stored?.teams ?? loadStudioTeams(),
+        ]);
+        // a team cue is checked against the team snapshot the episode will show, so a stale editor tab can't publish an unknown team
+        const teamErrors = teamDiagnostics(teams, episode.teamRefs);
+        if (teamErrors.length) return { error: teamErrors.map(d => `Line ${d.line}: ${d.message}`).join(' ') };
+        // a namesake cited by bare name is never published by guess
+        const ambiguous = added?.diagnostics.filter(d => d.kind === 'ambiguous') ?? [];
+        if (ambiguous.length) return { error: ambiguous.map(d => snapshotMessage(d, episode.statsSeason).message).join(' ') };
+        snapshot = JSON.stringify([...kept, ...added?.players ?? []]);
+        teamSnapshot = JSON.stringify(teams);
+    }
     try {
         const [row] = input.id !== null ? await rows<EpisodeWrite>(sql`
             with previous as materialized (
@@ -61,7 +75,9 @@ export async function saveEpisodeRecord(input: EpisodeInput): Promise<SaveResult
             ), changed as (
                 update league.coachs_corner_episodes e
                 set slug = ${slug}, title = ${title}, season = ${season}, week = ${week}, script = ${input.script},
-                    duration_ms = ${summary.runtime}, updated_at = now(), players = ${snapshot}::jsonb, teams = ${teamSnapshot}::jsonb,
+                    duration_ms = ${summary.runtime}, updated_at = now(),
+                    players = case when ${publish} then ${snapshot}::jsonb else e.players end,
+                    teams = case when ${publish} then ${teamSnapshot}::jsonb else e.teams end,
                     -- an edit keeps the original air date, so a fixed-up old episode never jumps ahead of the latest
                     published_at = case when ${publish} then coalesce(p.published_at, now()) else null end
                 from previous p where e.id = p.id and (${publish} or p.published_at is null)
@@ -76,7 +92,14 @@ export async function saveEpisodeRecord(input: EpisodeInput): Promise<SaveResult
         // cannot save a draft over an episode another tab just published.
         return row ?? { error: 'This episode is published or no longer exists. Reload it and use “Update published episode” to change a live episode.' };
     } catch (error) {
-        if (isUniqueViolation(error)) return { error: `Another episode already uses the slug “${slug}”.` };
+        const violated = violatedUnique(error);
+        if (violated === PUBLISHED_WEEK) {
+            const [holder] = await rows<{ title: string; slug: string }>(sql`select title, slug from league.coachs_corner_episodes
+                where season = ${season} and week = ${week} and published_at is not null and id <> ${input.id ?? 0} limit 1`);
+            const named = holder ? `“${holder.title}” (${holder.slug})` : 'Another episode';
+            return { error: `${named} is already published as ${season} week ${week}. Unpublish it or change this episode’s week first.` };
+        }
+        if (violated !== null) return { error: `Another episode already uses the slug “${slug}”.` };
         throw error;
     }
 }

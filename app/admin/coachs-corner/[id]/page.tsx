@@ -29,7 +29,8 @@ export default async function EditEpisode({ params, searchParams }: { params: Pr
     return (
         <>
             <AdminHeader title="Edit episode" back />
-            <ScriptEditor episode={episode} teams={teams} banners={banners} />
+            {/* a stored team snapshot is what the episode shows and what Publish checks team cues against */}
+            <ScriptEditor episode={episode} teams={episode.teams ?? teams} banners={banners} />
         </>
     );
 }

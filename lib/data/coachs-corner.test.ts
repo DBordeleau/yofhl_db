@@ -4,7 +4,9 @@ import type { StudioPlayer, StudioTeam } from '../coachs-corner/teams';
 import { disposableLeague } from '../testing/disposable-league';
 import { LEAGUE_TAG } from './cache-tags';
 
-const screenplay = (title: string, player: boolean | string = false) => `---\ntitle: ${title}\nseason: 2027\nweek: 2\n---\n${player ? `>> ${player === true ? 'player "Player One"' : player}\n` : ''}DON: Welcome to the show.\n\nRON: Good evening.`;
+// Each screenplay airs in a week of its own unless the test names one: only one published episode may hold a week.
+let lastWeek = 1;
+const screenplay = (title: string, player: boolean | string = false, week = ++lastWeek) => `---\ntitle: ${title}\nseason: 2027\nweek: ${week}\n---\n${player ? `>> ${player === true ? 'player "Player One"' : player}\n` : ''}DON: Welcome to the show.\n\nRON: Good evening.`;
 
 test('publishing and real Next data caching against disposable Postgres', async t => {
     let network = 0;
@@ -117,29 +119,31 @@ test('publishing and real Next data caching against disposable Postgres', async 
         await assert.rejects(() => saveEpisodeRecord({ id, slug: 'week-two', script: screenplay('Failed refresh', true), publish: true }));
         assert.deepEqual((await record()).rows[0], before, 'failed snapshot leaves the live episode untouched');
     });
-    await t.test('published update refreshes snapshot and both sides of a renamed URL', async () => {
+    await t.test('published update keeps the player snapshot it aired with and clears both sides of a renamed URL', async () => {
         await data.getPublishedEpisode('renamed'); // cache 404
         const changed = apply(await saveEpisodeRecord({ id, slug: 'renamed', script: screenplay('Updated', true), publish: true }));
         assert.equal(changed.oldSlug, 'week-two');
         assert.ok(changed.effects.paths.includes('/coachs-corner/week-two'));
         assert.ok(changed.effects.paths.includes('/coachs-corner/renamed'));
         assert.equal(await data.getPublishedEpisode('week-two'), null);
-        assert.equal((await data.getPublishedEpisode('renamed'))?.players?.[0].fpts, 200);
+        assert.equal((await data.getPublishedEpisode('renamed'))?.players?.[0].fpts, 100, 'the stats it aired with, not the 200 stored since');
         assert.equal((await data.getPublishedEpisodes())[0].title, 'Updated');
         const before = league.queries();
         await data.getPublishedEpisode(data.pilotEpisode().slug);
         assert.equal(league.queries(), before, 'unrelated episode data remains cached');
-        assert.ok('error' in await saveEpisodeRecord({ id: null, slug: 'renamed', script: screenplay('Duplicate') }));
+        assert.deepEqual(await saveEpisodeRecord({ id: null, slug: 'renamed', script: screenplay('Duplicate') }), { error: 'Another episode already uses the slug “renamed”.' });
     });
-    await t.test('unpublish, draft editing, republish and deletion all clear the appropriate public data', async () => {
+    await t.test('unpublish, draft editing, republish and deletion all clear the appropriate public data, and keep the snapshots', async () => {
         apply(await unpublishEpisodeRecord(id));
         assert.equal(await data.getPublishedEpisode('renamed'), null);
         assert.equal((await data.getPublishedEpisodes()).length, 1);
         assert.equal(await unpublishEpisodeRecord(id), undefined);
         const draft = apply(await saveEpisodeRecord({ id, slug: 'renamed', script: 'unfinished again' }));
         assert.deepEqual(draft.effects.tags, []);
-        apply(await saveEpisodeRecord({ id, slug: 'renamed', script: screenplay('Republished'), publish: true }));
-        assert.equal((await data.getPublishedEpisode('renamed'))?.title, 'Republished');
+        apply(await saveEpisodeRecord({ id, slug: 'renamed', script: screenplay('Republished', true), publish: true }));
+        const republished = await data.getPublishedEpisode('renamed');
+        assert.equal(republished?.title, 'Republished');
+        assert.equal(republished?.players?.[0].fpts, 100, 'the draft save and publishing again keep the player snapshot it aired with');
         apply(await deleteEpisodeRecord(id));
         assert.equal(await data.getPublishedEpisode('renamed'), null);
         assert.equal((await data.getPublishedEpisodes()).length, 1);
@@ -181,6 +185,22 @@ test('publishing and real Next data caching against disposable Postgres', async 
         const stored = await data.getEpisodeById(saved.id);
         assert.deepEqual(stored?.players?.map(p => [p.id, p.fpts, p.games]), [['048x9', 309.75, null], ['0ab12', 134, null]]);
     });
+    await t.test('Update adds a row for a player the edited script newly cites and keeps every stored row', async () => {
+        const saved = apply(await saveEpisodeRecord({ id: null, slug: 'new-citation', script: screenplay('Before the edit', true), publish: true }));
+        apply(await saveEpisodeRecord({ id: saved.id, slug: 'new-citation', script: screenplay('After the edit', 'player "Elias Pettersson" #048x9'), publish: true }));
+        const episode = await data.getPublishedEpisode('new-citation');
+        assert.deepEqual(episode?.players?.map(p => [p.id, p.fpts]), [['p1', 200], ['048x9', 309.75]], 'Player One is no longer cited and keeps the line he aired with');
+    });
+    await t.test('only one published episode holds a season and week, and drafts can share it', async () => {
+        apply(await saveEpisodeRecord({ id: null, slug: 'week-holder', script: screenplay('The week holder', false, 60), publish: true }));
+        const draft = apply(await saveEpisodeRecord({ id: null, slug: 'week-replacement', script: screenplay('A replacement', false, 60) }));
+        apply(await saveEpisodeRecord({ id: null, slug: 'week-second-draft', script: screenplay('Another replacement', false, 60) }));
+        const held = { error: '“The week holder” (week-holder) is already published as 2027 week 60. Unpublish it or change this episode’s week first.' };
+        assert.deepEqual(await saveEpisodeRecord({ id: draft.id, slug: 'week-replacement', script: screenplay('A replacement', false, 60), publish: true }), held);
+        assert.deepEqual(await saveEpisodeRecord({ id: null, slug: 'week-newcomer', script: screenplay('A newcomer', false, 60), publish: true }), held);
+        assert.equal(await data.getPublishedEpisode('week-replacement'), null);
+        assert.equal(await data.getPublishedEpisode('week-newcomer'), null);
+    });
     await t.test('publishing needs a slug that leads with the episode season year, or no year at all', async () => {
         const before = league.queries();
         const rejected = await saveEpisodeRecord({ id: null, slug: '2026-week-4-recap', script: screenplay('Start year'), publish: true });
@@ -191,11 +211,11 @@ test('publishing and real Next data caching against disposable Postgres', async 
         apply(await saveEpisodeRecord({ id: null, slug: '2026-week-5-draft', script: screenplay('Draft') }));
     });
     await t.test('publishing stores the episode module summary, and verify finds and fixes rows that drifted from it', async () => {
-        const script = screenplay('Summary check', true);
+        const script = screenplay('Summary check', true, 90);
         const { summary } = episodeFrom(script);
         const saved = apply(await saveEpisodeRecord({ id: null, slug: '2027-week-2-summary', script, publish: true }));
         const stored = await data.getEpisodeById(saved.id);
-        assert.deepEqual([stored?.title, stored?.season, stored?.week, stored?.durationMs], ['Summary check', 2027, 2, summary.runtime]);
+        assert.deepEqual([stored?.title, stored?.season, stored?.week, stored?.durationMs], ['Summary check', 2027, 90, summary.runtime]);
         assert.deepEqual(await verifyEpisodeSummaries(), [], 'every row was written by the current compiler');
 
         // as if published by an older compiler
@@ -250,7 +270,7 @@ test('publishing and real Next data caching against disposable Postgres', async 
         const draft = apply(await saveEpisodeRecord({ id: null, slug: 'team-draft', script: teamCue('matchup Nick 10 Reaper 9') }));
         assert.equal((await data.getEpisodeById(draft.id))?.teams, null, 'a draft stores no team snapshot');
     });
-    await t.test('a published episode keeps the teams it aired with after a rename and new logo, and keeps that logo from being deleted', async () => {
+    await t.test('a published episode keeps the teams it aired with after a rename and new logo through every save, and keeps that logo from being deleted', async () => {
         const { saveTeamIdentity } = await import('./curated-edits');
         const saved = apply(await saveEpisodeRecord({ id: null, slug: 'frozen-teams', script: teamCue('team Reapers "Before the rebrand"'), publish: true }));
         await data.getPublishedEpisode('frozen-teams');
@@ -266,17 +286,33 @@ test('publishing and real Next data caching against disposable Postgres', async 
         // a logo nothing shows any more is still cleaned up
         assert.deepEqual(await saveTeamIdentity({ uid: 'owner-9' }, { franchiseId: 9, version: 2, name: 'Carolina Grim', logoUrl: '/team-logos/9/newer.webp' }, { invalidate: () => {} }),
             { ok: true, orphanedLogoUrl: '/team-logos/9/new.webp' });
-        // republishing freezes the list again
-        apply(await saveEpisodeRecord({ id: saved.id, slug: 'frozen-teams', script: teamCue('team Grim "After the rebrand"'), publish: true }));
-        assert.equal((await data.getEpisodeTeams((await data.getPublishedEpisode('frozen-teams'))!)).find(team => team.id === 9)?.logo, '/team-logos/9/newer.webp');
+        // Update checks team cues against the team snapshot it keeps, not the live list
+        const shown = async () => {
+            const team = (await data.getEpisodeTeams((await data.getPublishedEpisode('frozen-teams'))!)).find(team => team.id === 9);
+            return [team?.name, team?.logo];
+        };
+        const refused = await saveEpisodeRecord({ id: saved.id, slug: 'frozen-teams', script: teamCue('team Grim "After the rebrand"'), publish: true });
+        assert.match('error' in refused ? refused.error : '', /No team matches “Grim”/);
+        apply(await saveEpisodeRecord({ id: saved.id, slug: 'frozen-teams', script: teamCue('team Reapers "After the rebrand"'), publish: true }));
+        assert.deepEqual(await shown(), ['Carolina Reapers', '/team-logos/9/old.webp'], 'Update keeps the team snapshot');
+        apply(await unpublishEpisodeRecord(saved.id));
+        apply(await saveEpisodeRecord({ id: saved.id, slug: 'frozen-teams', script: 'unfinished' }));
+        apply(await saveEpisodeRecord({ id: saved.id, slug: 'frozen-teams', script: teamCue('team Reapers "Back on air"'), publish: true }));
+        assert.deepEqual(await shown(), ['Carolina Reapers', '/team-logos/9/old.webp'], 'a draft save and publishing again keep it too');
     });
-    await t.test('an episode published before team snapshots follows the live list', async () => {
+    await t.test('an episode published before team snapshots follows the live list until its next publish stores it', async () => {
         const saved = apply(await saveEpisodeRecord({ id: null, slug: 'legacy-teams', script: teamCue('team Grim'), publish: true }));
         await client.query('update league.coachs_corner_episodes set teams = null where id = $1', [saved.id]);
         league.expire(LEAGUE_TAG);
         const episode = (await data.getPublishedEpisode('legacy-teams'))!;
         assert.equal(episode.teams, null);
         assert.deepEqual(await data.getEpisodeTeams(episode), await data.getStudioTeams());
+        const carolina = async () => (await data.getPublishedEpisode('legacy-teams'))?.teams?.find(team => team.id === 9)?.name;
+        apply(await saveEpisodeRecord({ id: saved.id, slug: 'legacy-teams', script: teamCue('team Grim "Fixed a line"'), publish: true }));
+        assert.equal(await carolina(), 'Carolina Grim', 'the next publish stores the live studio team list');
+        await client.exec(`update league.team_management set name = 'Carolina Scythes' where franchise_id = 9`);
+        apply(await saveEpisodeRecord({ id: saved.id, slug: 'legacy-teams', script: teamCue('team Grim "Fixed another"'), publish: true }));
+        assert.equal(await carolina(), 'Carolina Grim', 'and the publish after that keeps it');
     });
     await t.test('the bundled pilot shows its own frozen team list', async () => {
         const pilot = data.pilotEpisode();

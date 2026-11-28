@@ -250,11 +250,11 @@ The frozen stats for every player an episode cites, from the episode's stats sea
 _Avoid_: player stats (when you mean the frozen set), studio players
 
 **Studio team list**:
-Every active franchise's current identity, owner and saved team colours: the teams Coach's Corner resolves team cues against. The admin editor and Publish use the live list, a local draft uses the list captured into its fact packet, and Publish freezes it as the team snapshot.
+Every active franchise's current identity, owner and saved team colours: the teams Coach's Corner resolves team cues against. The admin editor and Publish use the live list, a local draft uses the list captured into its fact packet, and an episode's first Publish freezes it as the team snapshot.
 _Avoid_: studio teams (ambiguous between the live list and a frozen one)
 
 **Team snapshot**:
-The frozen studio team list (current identity, owners and colours) for every active franchise, stored on the episode when it's published. The episode's team cues resolve against it, so later renames, abbreviations and logos leave the episode alone, even when it is republished. Episodes published before team snapshots have none and follow the live list until republished.
+The frozen studio team list (current identity, owners and colours) for every active franchise, stored on the episode when it's published. The episode's team cues resolve against it, so later renames, abbreviations and logos leave the episode alone, even when it is republished. Episodes published before team snapshots have none and follow the live list until their next publish stores one.
 _Avoid_: team list (when you mean the frozen set)
 
 **Stats season**:
