@@ -1,5 +1,5 @@
 import { actionInWardrobeOf, CAST, CHARACTERS, DELIVERIES, gestureAction, gestureAfter, posesFor, type CharacterId, type Lapel, type Pose, type Delivery, type Motion, type Reaction, type Shot, type Sound } from './cast';
-import type { Cue, Graphic, Meta, Script, Span } from './script';
+import type { Cue, FlashbackWeekKey, Graphic, Meta, Script, Span } from './script';
 import { spokenForm } from './spoken-numbers';
 import { INTRO_MS, phaseAt, type Phase } from './transport';
 
@@ -102,7 +102,7 @@ export interface Timeline {
      * adds, which make no TV-switch sound. A cut copied into a flashback has `flashbackWeek`, the key of the week whose flashback
      * snapshot it resolves against (FlashbackWeek), or null when its header can't say which week.
      */
-    monitor: (Key<Graphic> & { line: number; flashbackEdge?: true; flashbackWeek?: string | null })[];
+    monitor: (Key<Graphic> & { line: number; flashbackEdge?: true; flashbackWeek?: FlashbackWeekKey | null })[];
     shots: Key<Shot>[];
     sounds: Key<Sound>[];
     reactions: ReactionBeat[];

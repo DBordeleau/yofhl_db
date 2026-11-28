@@ -6,7 +6,9 @@ import { LEAGUE_TAG } from './cache-tags';
 
 // Each screenplay airs in a week of its own unless the test names one: only one published episode may hold a week.
 let lastWeek = 1;
-const screenplay = (title: string, player: boolean | string = false, week = ++lastWeek) => `---\ntitle: ${title}\nseason: 2027\nweek: ${week}\n---\n${player ? `>> ${player === true ? 'player "Player One"' : player}\n` : ''}DON: Welcome to the show.\n\nRON: Good evening.`;
+// `between` goes after Don's welcome; a null season leaves season: out of the front matter
+const screenplay = (title: string, player: boolean | string = false, week = ++lastWeek, { season = 2027 as number | null, between = '' } = {}) =>
+    `---\ntitle: ${title}\n${season === null ? '' : `season: ${season}\n`}week: ${week}\n---\n${player ? `>> ${player === true ? 'player "Player One"' : player}\n` : ''}DON: Welcome to the show.\n${between}\nRON: Good evening.`;
 
 test('publishing and real Next data caching against disposable Postgres', async t => {
     let network = 0;
@@ -367,9 +369,8 @@ test('publishing and real Next data caching against disposable Postgres', async 
         }
     });
     // an episode whose flashbacks each copy one line, and the cut in `blocks` before it
-    const flashingBack = (title: string, week: number, blocks: [header: string, cut?: string][], { season = 2027, cue }: { season?: number; cue?: string } = {}) =>
-        `---\ntitle: ${title}\nseason: ${season}\nweek: ${week}\n---\n${cue ? `>> ${cue}\n` : ''}DON: Welcome to the show.\n`
-        + blocks.map(([header, cut]) => `\n${header}\n${cut ? `>> ${cut}\n` : ''}RON: Back then.\n[end flashback]\n`).join('') + '\nRON: Good evening.';
+    const flashingBack = (title: string, week: number, blocks: [header: string, cut?: string][], { season = 2027, cue }: { season?: number | null; cue?: string } = {}) =>
+        screenplay(title, cue ?? false, week, { season, between: blocks.map(([header, cut]) => `\n${header}\n${cut ? `>> ${cut}\n` : ''}RON: Back then.\n[end flashback]\n`).join('') });
     const aired = async (slug: string) => (await data.getPublishedEpisode(slug))!;
     await t.test('Publish copies the past week’s team and player snapshots for a flashback’s cuts, and the viewer gets them with the episode', async () => {
         const past = apply(await saveEpisodeRecord({ id: null, slug: 'flashback-source', script: screenplay('Week seventy', 'player "Player One" Reapers', 70), publish: true }));
@@ -395,6 +396,8 @@ test('publishing and real Next data caching against disposable Postgres', async 
     await t.test('Publish copies a past season’s week and the pilot, skips a week with no cuts, and every later publish keeps each copy and adds a newly named week', async () => {
         const missing = await saveEpisodeRecord({ id: null, slug: 'next-season', script: flashingBack('Next season', 3, [['[flashback: 2027 week 71]', 'team HH']], { season: 2028 }), publish: true });
         assert.deepEqual(missing, { error: 'Line 8: [flashback: 2027 week 71] copies from 2027 week 71, but no other episode is published as that week.' });
+        const seasonless = await saveEpisodeRecord({ id: null, slug: 'no-season', script: flashingBack('No season', 80, [['[flashback: week 70]', 'team HH']], { season: null }), publish: true });
+        assert.deepEqual(seasonless, { error: 'Line 7: [flashback: week 70] names no season, and the episode has no season: to look in. Add season: to the front matter or name the season in the header.' });
         const blocks: [string, string?][] = [['[flashback: 2027 week 70]', 'player "Player One" Reapers'], ['[flashback: 2027 week 71]'], ['[flashback: pilot]', 'player "Tom Wilson" NPD']];
         const options = { season: 2028, cue: 'player "Player One"' };
         const saved = apply(await saveEpisodeRecord({ id: null, slug: 'next-season', script: flashingBack('Next season', 3, blocks, options), publish: true }));

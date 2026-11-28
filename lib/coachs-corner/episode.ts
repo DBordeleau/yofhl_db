@@ -2,7 +2,7 @@ import { compileAudioCues, type AudioCue } from './audio-cues';
 import { wardrobeOf } from './cast';
 import { episodeLabel } from './episode-label';
 import { pullQuote, type PullQuote } from './pull-quote';
-import { graphicPlayers, parseScript, playerRefs, refKey, statsSeason, type Diagnostic, type FlashbackWeek, type Meta, type PlayerRef, type TeamRef } from './script';
+import { graphicPlayers, parseScript, playerRefs, refKey, statsSeason, type Diagnostic, type FlashbackWeek, type Meta, type SeasonlessFlashback, type PlayerRef, type TeamRef } from './script';
 import { teamDiagnostics, type StudioTeam } from './teams';
 import { compile, frameAt, type Frame, type Timeline } from './timeline';
 import { INTRO_MS } from './transport';
@@ -55,6 +55,8 @@ export interface Episode {
     teamRefs: TeamRef[];
     /** the past weeks the flashbacks copy from, with the players and teams their copied cuts name */
     flashbackWeeks: FlashbackWeek[];
+    /** flashbacks whose week can't be worked out: the header names no season and the front matter has no season: */
+    seasonlessFlashbacks: SeasonlessFlashback[];
     /** the season the player cards quote (GLOSSARY.md: player snapshot) */
     statsSeason: number | null;
     summary: ScriptSummary;
@@ -84,6 +86,7 @@ export function episodeFrom(source: string, { slug, teams }: EpisodeOptions = {}
         playerRefs: players,
         teamRefs: script.teamRefs,
         flashbackWeeks: script.flashbackWeeks,
+        seasonlessFlashbacks: script.seasonlessFlashbacks,
         statsSeason: statsSeason(meta),
         summary: {
             title: meta.title || 'Untitled episode', season: meta.season ?? null, week: meta.week ?? null, date: meta.date ?? null,
