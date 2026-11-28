@@ -396,6 +396,8 @@ test('publishing and real Next data caching against disposable Postgres', async 
     await t.test('Publish copies a past season’s week and the pilot, skips a week with no cuts, and every later publish keeps each copy and adds a newly named week', async () => {
         const missing = await saveEpisodeRecord({ id: null, slug: 'next-season', script: flashingBack('Next season', 3, [['[flashback: 2027 week 71]', 'team HH']], { season: 2028 }), publish: true });
         assert.deepEqual(missing, { error: 'Line 8: [flashback: 2027 week 71] copies from 2027 week 71, but no other episode is published as that week.' });
+        const seasonless = await saveEpisodeRecord({ id: null, slug: 'no-season', script: flashingBack('No season', 80, [['[flashback: week 70]', 'team HH']], { season: null }), publish: true });
+        assert.deepEqual(seasonless, { error: 'Line 7: [flashback: week 70] names no season, and the episode has no season: to look in. Add season: to the front matter or name the season in the header.' });
         const blocks: [string, string?][] = [['[flashback: 2027 week 70]', 'player "Player One" Reapers'], ['[flashback: 2027 week 71]'], ['[flashback: pilot]', 'player "Tom Wilson" NPD']];
         const options = { season: 2028, cue: 'player "Player One"' };
         const saved = apply(await saveEpisodeRecord({ id: null, slug: 'next-season', script: flashingBack('Next season', 3, blocks, options), publish: true }));

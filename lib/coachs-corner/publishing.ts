@@ -95,6 +95,9 @@ export async function saveEpisodeRecord(input: EpisodeInput): Promise<SaveResult
     let flashbackSnapshots: string | null = null;
     let notices: string[] = [];
     if (publish) {
+        // like a week no published episode holds, a flashback with cuts and no season to look in can't be copied
+        const seasonless = episode.seasonlessFlashbacks.filter(block => block.cuts > 0);
+        if (seasonless.length) return { error: seasonless.map(block => `Line ${block.line}: ${block.header} names no season, and the episode has no season: to look in. Add season: to the front matter or name the season in the header.`).join(' ') };
         const [stored] = input.id === null ? [] : await rows<Pick<Episode, 'players' | 'teams' | 'flashbackSnapshots'>>(sql`
             select players, teams, flashback_snapshots as "flashbackSnapshots" from league.coachs_corner_episodes where id = ${input.id}`);
         const kept = stored?.players ?? [];

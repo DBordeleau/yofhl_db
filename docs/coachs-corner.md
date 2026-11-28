@@ -211,7 +211,7 @@ DON (remembrance-point): He's sitting right there.
 
 **Errors** block **Publish**: an unclosed block, a nested one, an `[end flashback]` with none open, a block with no dialogue lines or more than 8, a source that is this week or later (or a later season), a missing `week` in front matter (or a missing `season` when the source names one), and an unknown gesture or lapel in the header. The copied lines are never checked against the source episode; close enough is fine.
 
-Publish also blocks, with an error naming the header, when a block with a monitor cut copies from a week that no other published episode holds. A header without a season looks in this episode's season. A copied team cue that matches no team in that week's team snapshot blocks Publish too; the editor doesn't check copied team cues, because it has no flashback snapshot to check them against. When the past week has no team snapshot, its team cues aren't checked.
+Publish also blocks, with an error naming the header, when a block with a monitor cut copies from a week that no other published episode holds. A header without a season looks in this episode's season. When the episode has no `season:` either, a block with a monitor cut blocks Publish with an error naming the header. A copied team cue that matches no team in that week's team snapshot blocks Publish too; the editor doesn't check copied team cues, because it has no flashback snapshot to check them against. When the past week has no team snapshot, its team cues aren't checked.
 
 **When to use one.** At most one flashback per episode, and only when a past line really pays off; never force one. Good payoffs:
 

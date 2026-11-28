@@ -138,7 +138,12 @@ export interface Script {
     teamRefs: TeamRef[];
     /** the weeks the flashbacks copy from, in script order */
     flashbackWeeks: FlashbackWeek[];
+    /** flashbacks to a week whose header names no season, in an episode without season:, so no week can be found for them */
+    seasonlessFlashbacks: SeasonlessFlashback[];
 }
+
+/** A flashback header naming a week but no season, in an episode with no season: to look in. */
+export type SeasonlessFlashback = Pick<FlashbackWeek, 'header' | 'line' | 'cuts'>;
 
 /** whether `script.events[index]` sits inside a flashback, so it's another week's material */
 export const replayed = (script: Script, index: number) => script.flashbacks.some(block => block.from <= index && index < block.to);
@@ -665,6 +670,7 @@ export function parseScript(source: string): Script {
     const named: TeamRef[] = [];
     // a flashback's teams are its week's, checked against its flashback snapshot instead
     const weeks = new Map<string, FlashbackWeek>();
+    const seasonless: { block: Flashback; header: string }[] = [];
     const teamRefs = (line: number) => (refs: string[]) => {
         const week = flashback?.week ? weeks.get(flashback.week) : undefined;
         for (const ref of refs) if (!flashback) named.push({ ref, line }); else week?.teamRefs.push({ ref, line });
@@ -735,6 +741,7 @@ export function parseScript(source: string): Script {
         const week = source && flashbackWeek(source, meta);
         if (week && !weeks.has(week.key)) weeks.set(week.key, { ...week, header: written, line, cuts: 0, playerRefs: [], teamRefs: [] });
         const block: Flashback = { line, source, tag, from: events.length, to: events.length, week: week?.key ?? null };
+        if (source && !week) seasonless.push({ block, header: written });
         flashback = block;
         for (const option of options) {
             const kv = option.trim().match(/^([a-z]+)\s*:\s*(.+)$/i);
@@ -844,7 +851,8 @@ export function parseScript(source: string): Script {
     }
 
     diagnostics.sort((a, b) => a.line - b.line);
-    return { meta, events, flashbacks, diagnostics, teamRefs: named, flashbackWeeks: [...weeks.values()] };
+    const seasonlessFlashbacks = seasonless.map(({ block, header }) => ({ header, line: block.line, cuts: monitorGraphics(events.slice(block.from, block.to)).length }));
+    return { meta, events, flashbacks, diagnostics, teamRefs: named, flashbackWeeks: [...weeks.values()], seasonlessFlashbacks };
 }
 
 /** the graphics events cut to, in order */
