@@ -3,10 +3,10 @@ import { rows } from '../data/db';
 import { COACHS_CORNER_TAG, episodeTag, getPlayerSnapshot, pilotEpisode, type Episode } from '../data/coachs-corner';
 import { episodeFrom } from './episode';
 import { snapshotMessage } from './player-snapshot';
-import { graphicPlayers, graphicTeams, type FlashbackWeek, type FlashbackWeekKey } from './script';
+import type { FlashbackWeek, FlashbackWeekKey } from './script';
 import type { Timeline } from './timeline';
 import { loadStudioTeams } from './studio-teams';
-import { findPlayer, teamDiagnostics, type FlashbackSnapshot, type FlashbackSnapshots, type StudioPlayer } from './teams';
+import { findPlayer, flashbackCut, teamDiagnostics, type FlashbackSnapshot, type FlashbackSnapshots } from './teams';
 
 export interface EpisodeInput { id: number | null; slug: string; script: string; publish?: boolean }
 export interface EpisodeWrite { id: number; slug: string; oldSlug: string | null; publicChanged: boolean }
@@ -34,23 +34,20 @@ const PUBLISHED_WEEK = 'coachs_corner_one_published_week';
 
 const cutCount = (n: number) => `${n} ${n === 1 ? 'cut' : 'cuts'} will show static`;
 /**
- * One notice per flashback week and reason for the cuts that will show static (snapshotsFor): the week has no team
- * snapshot and the cut names a team, or the week's player snapshot lacks a player the cut cites.
+ * One notice per copied flashback week and reason for the cuts that will show static (flashbackCut, which the monitor
+ * also goes by): the week has no team snapshot and the cut names a team, or the week's player snapshot lacks a player the cut cites.
  */
 const staticFlashbackNotices = (monitor: Timeline['monitor'], flashbacks: FlashbackSnapshots): string[] => {
     const weeks = new Map<FlashbackWeekKey, { teamless: Set<number>; lacking: Set<number>; missing: Set<string> }>();
     for (const cut of monitor) {
-        if (typeof cut.flashbackWeek !== 'string') continue;
-        const copy = flashbacks[cut.flashbackWeek];
-        if (!copy) continue;
+        if (!cut.flashbackWeek) continue;
+        const drawn = flashbackCut({ value: cut.value, flashbackWeek: cut.flashbackWeek }, flashbacks);
+        if ('static' in drawn && drawn.static === 'uncopied') continue;
         const week = weeks.get(cut.flashbackWeek) ?? { teamless: new Set(), lacking: new Set(), missing: new Set() };
         weeks.set(cut.flashbackWeek, week);
-        if (!copy.teams && graphicTeams(cut.value).length) { week.teamless.add(cut.line); continue; }
-        const players: StudioPlayer[] = copy.players ?? [];
-        const missing = graphicPlayers(cut.value).filter(ref => !findPlayer(players, ref));
-        if (!missing.length) continue;
-        week.lacking.add(cut.line);
-        missing.forEach(ref => week.missing.add(ref.name));
+        if ('shows' in drawn) continue;
+        if (drawn.static === 'teamless') week.teamless.add(cut.line);
+        else if (drawn.static === 'lacking') { week.lacking.add(cut.line); drawn.missing.forEach(ref => week.missing.add(ref.name)); }
     }
     return [...weeks].flatMap(([key, week]) => {
         const named = key === 'pilot' ? 'the pilot' : key;

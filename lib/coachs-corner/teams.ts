@@ -101,15 +101,24 @@ export interface FlashbackSnapshot { teams: StudioTeam[] | null; players: Studio
 export type FlashbackSnapshots = Partial<Record<FlashbackWeekKey, FlashbackSnapshot>>;
 
 /**
- * What a monitor cut resolves against (docs/adr/0012): a cut outside a flashback gets the episode's own snapshots, and a
- * flashback cut its week's flashback snapshot. A flashback cut gets nothing, and the monitor shows static, when its week
- * wasn't copied, when it names a team and the week has no team snapshot, or when the week's player snapshot lacks a player it cites.
+ * What a flashback cut draws (docs/adr/0012): its week's flashback snapshot, or why the monitor shows static instead. It
+ * shows static when its week wasn't copied, when it names a team and the week has no team snapshot, or when the week's
+ * player snapshot lacks players it cites (`missing`).
  */
+export type FlashbackCut = { shows: Snapshots } | { static: 'uncopied' } | { static: 'teamless' } | { static: 'lacking'; missing: PlayerRef[] };
+
+export const flashbackCut = (cut: { value: Graphic; flashbackWeek: FlashbackWeekKey | null }, flashbacks: FlashbackSnapshots | null | undefined): FlashbackCut => {
+    const week = cut.flashbackWeek === null ? undefined : flashbacks?.[cut.flashbackWeek];
+    if (!week) return { static: 'uncopied' };
+    if (!week.teams && graphicTeams(cut.value).length) return { static: 'teamless' };
+    const players = week.players ?? [];
+    const missing = graphicPlayers(cut.value).filter(ref => !findPlayer(players, ref));
+    return missing.length ? { static: 'lacking', missing } : { shows: { teams: week.teams ?? [], players } };
+};
+
+/** What a monitor cut resolves against: a cut outside a flashback gets the episode's own snapshots, and a flashback cut what flashbackCut draws, or nothing when it shows static. */
 export const snapshotsFor = (cut: { value: Graphic; flashbackWeek?: FlashbackWeekKey | null }, episode: Snapshots, flashbacks: FlashbackSnapshots | null | undefined): Snapshots | null => {
     if (cut.flashbackWeek === undefined) return episode;
-    const week = cut.flashbackWeek === null ? undefined : flashbacks?.[cut.flashbackWeek];
-    if (!week || (!week.teams && graphicTeams(cut.value).length)) return null;
-    const players = week.players ?? [];
-    if (!graphicPlayers(cut.value).every(ref => findPlayer(players, ref))) return null;
-    return { teams: week.teams ?? [], players };
+    const drawn = flashbackCut({ value: cut.value, flashbackWeek: cut.flashbackWeek }, flashbacks);
+    return 'shows' in drawn ? drawn.shows : null;
 };
