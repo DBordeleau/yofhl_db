@@ -220,7 +220,8 @@ const playerRef = (name: string, id: string | undefined): PlayerRef => (id ? { n
 
 export const GRAPHIC_TYPES = ['off', 'bars', 'static', 'logo', 'title', 'team', 'matchup', 'compare', 'numbers', 'pick', 'stat', 'player', 'gap', 'split', 'list', 'standings', 'wire'] as const;
 
-export const parseGraphic = (raw: string): { graphic?: Graphic; error?: string; teams: string[] } => {
+/** one monitor graphic; graphicTeams says which teams it names */
+export const parseGraphic = (raw: string): { graphic?: Graphic; error?: string } => {
     const trimmed = raw.trim();
     const space = trimmed.search(/\s/);
     const type = (space < 0 ? trimmed : trimmed.slice(0, space)).toLowerCase();
@@ -229,7 +230,7 @@ export const parseGraphic = (raw: string): { graphic?: Graphic; error?: string; 
     let player: PlayerRef | undefined;
     const featured = type === 'stat' || type === 'numbers' ? rest.match(/(?:^|\s)with\s+(?:"([^"]+)"|“([^”]+)”)(?:\s+(#\S*))?/i) : null;
     if (featured) {
-        if (featured[3] && !fantraxId(featured[3])) return { error: ID_ERROR, teams: [] };
+        if (featured[3] && !fantraxId(featured[3])) return { error: ID_ERROR };
         player = playerRef(normalizePlayerName(featured[1] ?? featured[2]), featured[3] && fantraxId(featured[3]));
         rest = (rest.slice(0, featured.index) + ' ' + rest.slice(featured.index! + featured[0].length)).trim();
     }
@@ -246,59 +247,56 @@ export const parseGraphic = (raw: string): { graphic?: Graphic; error?: string; 
             if (id) named[named.length - 1] = playerRef(named[named.length - 1].name, id); else badId = true;
         } else unnamed.push(t.value);
     });
-    if (badId) return { error: ID_ERROR, teams: [] };
+    if (badId) return { error: ID_ERROR };
     const quoted = tokens.filter(t => t.quoted).map(t => smarten(t.value));
     const bare = tokens.filter(t => !t.quoted).map(t => t.value);
-    const teams: string[] = [];
-    const team = (ref: string) => { teams.push(ref); return ref; };
 
     switch (type) {
         case 'off': case 'bars': case 'static': case 'logo':
-            return { graphic: { type }, teams };
+            return { graphic: { type } };
         case 'title': {
             const title = quoted[0] ?? smarten(rest);
-            if (!title) return { error: 'A title graphic needs some text, like >> title "Opening week".', teams };
-            return { graphic: { type, title, sub: quoted[1] }, teams };
+            if (!title) return { error: 'A title graphic needs some text, like >> title "Opening week".' };
+            return { graphic: { type, title, sub: quoted[1] } };
         }
         case 'team': {
-            if (!bare[0]) return { error: 'Name the team, like >> team HH "Leading the league".', teams };
-            return { graphic: { type, team: team(bare[0]), caption: quoted[0] }, teams };
+            if (!bare[0]) return { error: 'Name the team, like >> team HH "Leading the league".' };
+            return { graphic: { type, team: bare[0], caption: quoted[0] } };
         }
         case 'matchup': {
             const final = bare.some(t => /^final$/i.test(t));
             const names = bare.filter(t => !isNumberish(t) && !/^(vs\.?|v|final)$/i.test(t));
-            if (names.length !== 2) return { error: 'A matchup needs two teams, like >> matchup HH 41.5 NPD 38.', teams };
+            if (names.length !== 2) return { error: 'A matchup needs two teams, like >> matchup HH 41.5 NPD 38.' };
             const scoreAfter = (name: string) => {
                 const i = bare.indexOf(name);
                 return isNumberish(bare[i + 1] ?? '') ? bare[i + 1] : undefined;
             };
             if (final && names.some(name => scoreAfter(name) === undefined)) {
-                return { error: 'A final matchup needs both scores, like >> matchup HH 41.5 NPD 38 final.', teams };
+                return { error: 'A final matchup needs both scores, like >> matchup HH 41.5 NPD 38 final.' };
             }
             return {
-                graphic: { type, home: team(names[0]), away: team(names[1]), homeScore: scoreAfter(names[0]), awayScore: scoreAfter(names[1]), caption: quoted[0], ...(final ? { status: 'final' as const } : {}) },
-                teams,
+                graphic: { type, home: names[0], away: names[1], homeScore: scoreAfter(names[0]), awayScore: scoreAfter(names[1]), caption: quoted[0], ...(final ? { status: 'final' as const } : {}) },
             };
         }
         case 'pick': {
             const pick = bare.find(t => /^#?\d+$/.test(t));
             const who = bare.find(t => t !== pick);
-            if (!pick || !quoted[0]) return { error: 'A pick needs a number and a player, like >> pick 3 HH "Ivar Stenberg" (the team is optional).', teams };
-            return { graphic: { type, pick: pick.replace('#', ''), team: who ? team(who) : undefined, player: quoted[0], detail: quoted[1] }, teams };
+            if (!pick || !quoted[0]) return { error: 'A pick needs a number and a player, like >> pick 3 HH "Ivar Stenberg" (the team is optional).' };
+            return { graphic: { type, pick: pick.replace('#', ''), team: who || undefined, player: quoted[0], detail: quoted[1] } };
         }
         case 'stat': {
             const [first, ...others] = tokens;
-            if (!first) return { error: 'A stat needs a value, like >> stat "76th" "Tom Wilson" "overall pick".', teams };
+            if (!first) return { error: 'A stat needs a value, like >> stat "76th" "Tom Wilson" "overall pick".' };
             const labels = others.filter(t => t.quoted).map(t => smarten(t.value));
             const ref = others.find(t => !t.quoted)?.value;
-            return { graphic: { type, value: smarten(first.value), label: labels[0], detail: labels[1], team: ref ? team(ref) : undefined, ...(player ? { player } : {}) }, teams };
+            return { graphic: { type, value: smarten(first.value), label: labels[0], detail: labels[1], team: ref || undefined, ...(player ? { player } : {}) } };
         }
         case 'compare': {
             // first segment names the teams (and scores), each later one is "label home away"
             const [head, ...segments] = rest.split(/[,|]/).map(r => r.trim()).filter(Boolean);
             const headTokens = (head ?? '').split(/\s+/);
             const names = headTokens.filter(t => !isNumberish(t) && !/^(vs\.?|v)$/i.test(t));
-            if (names.length !== 2) return { error: 'A compare starts with two teams, like >> compare Reapers 158 TEEHAW 114.1, G 12 8, Hit 29 17.', teams };
+            if (names.length !== 2) return { error: 'A compare starts with two teams, like >> compare Reapers 158 TEEHAW 114.1, G 12 8, Hit 29 17.' };
             const scoreAfter = (name: string) => {
                 const i = headTokens.indexOf(name);
                 return isNumberish(headTokens[i + 1] ?? '') ? headTokens[i + 1] : undefined;
@@ -306,11 +304,11 @@ export const parseGraphic = (raw: string): { graphic?: Graphic; error?: string; 
             const rows = [];
             for (const seg of segments) {
                 const m = seg.match(/^(\*)?(.+?)\s+(\S+)\s+(\S+)$/);
-                if (!m) return { error: `“${seg}” should be a label and two values, like Hit 29 17.`, teams };
+                if (!m) return { error: `“${seg}” should be a label and two values, like Hit 29 17.` };
                 rows.push({ label: smarten(m[2]), home: m[3], away: m[4], highlight: m[1] ? true : undefined });
             }
-            if (!rows.length) return { error: 'A compare needs at least one stat row, like G 12 8.', teams };
-            return { graphic: { type, home: team(names[0]), away: team(names[1]), homeScore: scoreAfter(names[0]), awayScore: scoreAfter(names[1]), rows }, teams };
+            if (!rows.length) return { error: 'A compare needs at least one stat row, like G 12 8.' };
+            return { graphic: { type, home: names[0], away: names[1], homeScore: scoreAfter(names[0]), awayScore: scoreAfter(names[1]), rows } };
         }
         case 'numbers': {
             // an optional "caption" closes the line
@@ -325,29 +323,29 @@ export const parseGraphic = (raw: string): { graphic?: Graphic; error?: string; 
                 const m = seg.match(/^(\S+)\s*(.*)$/);
                 return { value: m?.[1] ?? seg, label: smarten(m?.[2] ?? '') };
             });
-            if (!items.length) return { error: 'Numbers need at least one value, like >> numbers HH 1 goal, 18 assists.', teams };
-            return { graphic: { type, team: ref ? team(ref) : undefined, items, ...(player ? { player } : {}), ...(caption ? { caption } : {}) }, teams };
+            if (!items.length) return { error: 'Numbers need at least one value, like >> numbers HH 1 goal, 18 assists.' };
+            return { graphic: { type, team: ref || undefined, items, ...(player ? { player } : {}), ...(caption ? { caption } : {}) } };
         }
         case 'player': {
-            if (!named[0]) return { error: 'Name the player in quotes, like >> player "Tom Wilson" Lali hearts "76th overall".', teams };
+            if (!named[0]) return { error: 'Name the player in quotes, like >> player "Tom Wilson" Lali hearts "76th overall".' };
             const mood = unnamed.some(t => t.toLowerCase() === 'hearts') ? 'hearts' as const : undefined;
             const ref = unnamed.find(t => t.toLowerCase() !== 'hearts');
-            return { graphic: { type, player: named[0], team: ref ? team(ref) : undefined, caption: named[1] ? smarten(named[1].name) : undefined, mood }, teams };
+            return { graphic: { type, player: named[0], team: ref || undefined, caption: named[1] ? smarten(named[1].name) : undefined, mood } };
         }
         case 'gap': {
-            if (named.length < 2) return { error: 'A gap compares players by last season’s FPts, like >> gap "Tom Wilson" "William Nylander".', teams };
-            return { graphic: { type, base: named[0], others: named.slice(1, 4) }, teams };
+            if (named.length < 2) return { error: 'A gap compares players by last season’s FPts, like >> gap "Tom Wilson" "William Nylander".' };
+            return { graphic: { type, base: named[0], others: named.slice(1, 4) } };
         }
         case 'split': {
             // >> split "Alexis Lafreniere" "FP/G" Lali 3.00 "2020–21 to 2024–25", JAGR 5.11 "This season"
             const usage = 'A split shows one player’s number for two teams, like >> split "Alexis Lafreniere" "FP/G" Lali 3.00 "2020–25", JAGR 5.11 "This season".';
             const parts = tokens.map(t => (t.quoted ? t : { ...t, value: t.value.replace(/,+$/, '') })).filter(t => t.quoted || t.value);
-            if (!parts[0]?.quoted) return { error: usage, teams };
+            if (!parts[0]?.quoted) return { error: usage };
             let who = playerRef(normalizePlayerName(parts[0].value), undefined);
             let i = 1;
             if (parts[1] && !parts[1].quoted && parts[1].value.startsWith('#')) {
                 const id = fantraxId(parts[1].value);
-                if (!id) return { error: ID_ERROR, teams };
+                if (!id) return { error: ID_ERROR };
                 who = playerRef(who.name, id);
                 i = 2;
             }
@@ -355,13 +353,13 @@ export const parseGraphic = (raw: string): { graphic?: Graphic; error?: string; 
             const sides: SplitSide[] = [];
             while (i < parts.length) {
                 const [ref, value] = [parts[i], parts[i + 1]];
-                if (!ref || ref.quoted || !value || value.quoted || !isNumberish(value.value)) return { error: usage, teams };
+                if (!ref || ref.quoted || !value || value.quoted || !isNumberish(value.value)) return { error: usage };
                 i += 2;
                 const detail = parts[i]?.quoted ? smarten(parts[i++].value) : undefined;
-                sides.push({ team: team(ref.value), value: value.value, ...(detail ? { detail } : {}) });
+                sides.push({ team: ref.value, value: value.value, ...(detail ? { detail } : {}) });
             }
-            if (sides.length !== 2) return { error: usage, teams };
-            return { graphic: { type, player: who, ...(label ? { label } : {}), sides: [sides[0], sides[1]] }, teams };
+            if (sides.length !== 2) return { error: usage };
+            return { graphic: { type, player: who, ...(label ? { label } : {}), sides: [sides[0], sides[1]] } };
         }
         case 'standings': {
             const titleMatch = rest.match(/^(?:"([^"]*)"|“([^”]*)”)\s*/);
@@ -371,11 +369,11 @@ export const parseGraphic = (raw: string): { graphic?: Graphic; error?: string; 
             if (!entries.length || entries.length > 10 || entries.some(row =>
                 row.length !== 4 || !row[0].value || !/^\d+$/.test(row[1].value) || !/^\d+$/.test(row[2].value) ||
                 !isNumberish(row[3].value) || row.slice(1).some(t => !Number.isFinite(Number(t.value)))
-            )) return { error: 'Standings need 1–10 rows of team, wins, losses and fantasy points, like >> standings "Week 1 standings" HH 1 0 212.35, NPD 0 1 174.20.', teams };
+            )) return { error: 'Standings need 1–10 rows of team, wins, losses and fantasy points, like >> standings "Week 1 standings" HH 1 0 212.35, NPD 0 1 174.20.' };
             const rows = entries.map(([ref, wins, losses, points]) => ({
-                team: team(ref.value), wins: Number(wins.value), losses: Number(losses.value), points: points.value,
+                team: ref.value, wins: Number(wins.value), losses: Number(losses.value), points: points.value,
             }));
-            return { graphic: { type, title, rows }, teams };
+            return { graphic: { type, title, rows } };
         }
         case 'list': {
             const titleMatch = rest.match(/^(?:"([^"]*)"|“([^”]*)”)\s*/);
@@ -384,10 +382,10 @@ export const parseGraphic = (raw: string): { graphic?: Graphic; error?: string; 
             const rows = body.split(/[,|]/).map(r => r.trim()).filter(Boolean).map(row => {
                 const [head, ...tail] = tokenize(row);
                 const value = tail.map(t => t.value).join(' ');
-                return head.quoted ? { label: smarten(head.value), value } : { team: team(head.value), value };
+                return head.quoted ? { label: smarten(head.value), value } : { team: head.value, value };
             });
-            if (!rows.length) return { error: 'A list needs rows, like >> list "Standings" HUNG 3-0, JAGR 2-1.', teams };
-            return { graphic: { type, title, rows }, teams };
+            if (!rows.length) return { error: 'A list needs rows, like >> list "Standings" HUNG 3-0, JAGR 2-1.' };
+            return { graphic: { type, title, rows } };
         }
         case 'wire': {
             // >> wire claim JAGR "Ryan O'Reilly" "Mon. Nov. 9" · >> wire swap HH "In" "Out" "Sun." · >> wire free "Kent Johnson" "…"
@@ -408,20 +406,19 @@ export const parseGraphic = (raw: string): { graphic?: Graphic; error?: string; 
             const actionToken = words.find(t => WIRE_ACTIONS[t.toLowerCase()]);
             const action = actionToken ? WIRE_ACTIONS[actionToken.toLowerCase()] : undefined;
             const ref = words.find(t => t !== actionToken);
-            if (!action || !named[0]) return { error: usage, teams };
-            if (action !== 'free' && !ref) return { error: `A ${action} card names the team, like >> wire ${action} JAGR "Ryan O’Reilly".`, teams };
-            if (action === 'swap' && !named[1]) return { error: 'A swap names the player in, then the player out, like >> wire swap HH "Mackenzie Blackwood" "John Gibson".', teams };
+            if (!action || !named[0]) return { error: usage };
+            if (action !== 'free' && !ref) return { error: `A ${action} card names the team, like >> wire ${action} JAGR "Ryan O’Reilly".` };
+            if (action === 'swap' && !named[1]) return { error: 'A swap names the player in, then the player out, like >> wire swap HH "Mackenzie Blackwood" "John Gibson".' };
             const out = action === 'swap' ? named[1] : undefined;
             const raw = named[action === 'swap' ? 2 : 1]?.name;
             const detail = raw ? smarten(raw) : undefined;
-            if (stats.length > (out ? 2 : 1)) return { error: 'Give each player on a wire card one fpts and one fpg, like fpts 83.75 fpg 5.58 (a swap takes the player in first).', teams };
+            if (stats.length > (out ? 2 : 1)) return { error: 'Give each player on a wire card one fpts and one fpg, like fpts 83.75 fpg 5.58 (a swap takes the player in first).' };
             return {
-                graphic: { type, action, team: ref ? team(ref) : undefined, player: named[0], ...(out ? { out } : {}), ...(detail ? { detail } : {}), ...(stats.length ? { stats: [...stats].map(s => s ?? {}) } : {}) },
-                teams,
+                graphic: { type, action, team: ref || undefined, player: named[0], ...(out ? { out } : {}), ...(detail ? { detail } : {}), ...(stats.length ? { stats: [...stats].map(s => s ?? {}) } : {}) },
             };
         }
         default:
-            return { error: `“${type}” isn’t a monitor graphic. Use one of: ${GRAPHIC_TYPES.join(', ')}.`, teams };
+            return { error: `“${type}” isn’t a monitor graphic. Use one of: ${GRAPHIC_TYPES.join(', ')}.` };
     }
 };
 
@@ -439,9 +436,9 @@ const parseCues = (raw: string, ctx: CueContext): Cue[] => {
     const body = raw.trim();
     const monitor = body.match(/^(?:>>|monitor\s*:)\s*(.*)$/i);
     if (monitor) {
-        const { graphic, error, teams } = parseGraphic(monitor[1]);
+        const { graphic, error } = parseGraphic(monitor[1]);
         if (error) ctx.report('error', error);
-        ctx.teamRefs(teams);
+        if (graphic) ctx.teamRefs(graphicTeams(graphic));
         return graphic ? [{ type: 'monitor', graphic }] : [];
     }
     const cues: Cue[] = [];
@@ -784,9 +781,9 @@ export function parseScript(source: string): Script {
 
         if (trimmed.startsWith('>>')) {
             closeLine();
-            const { graphic, error, teams } = parseGraphic(trimmed.slice(2));
+            const { graphic, error } = parseGraphic(trimmed.slice(2));
             if (error) report('error', error);
-            teamRefs(lineNo)(teams);
+            if (graphic) teamRefs(lineNo)(graphicTeams(graphic));
             if (graphic) events.push({ kind: 'stage', line: lineNo, cues: [{ type: 'monitor', graphic }] });
             continue;
         }
