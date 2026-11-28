@@ -97,8 +97,12 @@ export interface Timeline {
     gestures: Record<CharacterId, Key<string>[]>;
     flaps: Record<CharacterId, [number, number][]>;
     voice: Record<CharacterId, { t0: number; t1: number; delivery: Delivery }[]>;
-    /** each cut keeps the script line that cued it, for diagnostics; `flashbackEdge` marks the static and restore keys a flashback adds, which make no TV-switch sound */
-    monitor: (Key<Graphic> & { line: number; flashbackEdge?: true })[];
+    /**
+     * Each cut keeps the script line that cued it, for diagnostics. `flashbackEdge` marks the static and restore keys a flashback
+     * adds, which make no TV-switch sound. A cut copied into a flashback has `flashbackWeek`, the key of the week whose flashback
+     * snapshot it resolves against (FlashbackWeek), or null when its header can't say which week.
+     */
+    monitor: (Key<Graphic> & { line: number; flashbackEdge?: true; flashbackWeek?: string | null })[];
     shots: Key<Shot>[];
     sounds: Key<Sound>[];
     reactions: ReactionBeat[];
@@ -178,8 +182,8 @@ export function compile(script: Script): Timeline {
                 break;
             case 'cam': shots.push({ t, value: cue.shot }); break;
             case 'sfx': sounds.push({ t, value: cue.sound }); break;
-            // a flashback's monitor stays on static: this week's numbers never show in the past
-            case 'monitor': if (!inFlashback) monitor.push({ t, value: cue.graphic, line }); break;
+            // a copied cut shows its own week's graphic, never this week's
+            case 'monitor': monitor.push({ t, value: cue.graphic, line, ...(inFlashback ? { flashbackWeek: inFlashback.week } : {}) }); break;
             case 'clear': clears.push(t); break;
         }
         return undefined;
@@ -189,7 +193,7 @@ export function compile(script: Script): Timeline {
     const flashbacks: FlashbackSpan[] = [];
     const edges = script.flashbacks.flatMap(block => [{ at: block.from, block, entering: true }, { at: block.to, block, entering: false }]);
     let nextEdge = 0;
-    let inFlashback = false;
+    let inFlashback: Script['flashbacks'][number] | null = null;
     /** the present as a flashback starts, which its end puts back */
     let present = { monitor: monitor[0], shot: shots[0].value, rest: { ...rest } };
     const crossEdgesBefore = (index: number) => {
@@ -217,7 +221,7 @@ export function compile(script: Script): Timeline {
                 shots.push({ t, value: present.shot });
                 for (const c of CHARACTERS) { rest[c] = present.rest[c]; setGesture(c, rest[c], t); }
             }
-            inFlashback = entering;
+            inFlashback = entering ? block : null;
         }
     };
 

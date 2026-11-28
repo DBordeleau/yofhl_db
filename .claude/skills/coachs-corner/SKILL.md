@@ -45,7 +45,7 @@ Offer the owner two or three angles. For each, in a few lines:
 - The stories in running order, with the owner's must-includes placed.
 - Where Don loses the thread, and what Ron says to repair it.
 - The ending, and what it closes from this episode.
-- A flashback, only when a past line really pays off this week: quote the exact past lines and the week they aired (see docs/coachs-corner.md#flashbacks). At most one per episode.
+- A flashback, only when a past line really pays off this week: quote the exact past lines and the week they aired (see docs/coachs-corner.md#flashbacks). At most one per episode. Its monitor cuts show as they aired that week, so copy them with the lines, starting with the cut that was on screen when the copied lines start.
 
 Ask with AskUserQuestion, recommended angle first. **Do not draft until the owner picks** or says "your call". Record the choice in `brief.md`. Then run `coachs:facts --refresh --players` with every player the angle will name, and fill `pronunciations.json`.
 

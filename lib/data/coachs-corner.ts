@@ -7,7 +7,7 @@ import { episodeFrom, scriptAirDate, type Episode as CompiledEpisode } from '@/l
 import { noNhl, playerSnapshot, type PlayerSnapshot, type SnapshotNhl } from '@/lib/coachs-corner/player-snapshot';
 import { createNhl } from '@/lib/nhl/create-nhl';
 import type { PlayerRef } from '@/lib/coachs-corner/script';
-import type { StudioBanner, StudioPlayer, StudioTeam } from '@/lib/coachs-corner/teams';
+import type { FlashbackSnapshots, StudioBanner, StudioPlayer, StudioTeam } from '@/lib/coachs-corner/teams';
 import { fallbackColours } from '@/lib/team-branding';
 import { loadStudioTeams } from '@/lib/coachs-corner/studio-teams';
 import { leagueTags } from './cache-tags';
@@ -36,17 +36,21 @@ export interface Episode extends EpisodeSummary {
     players: StudioPlayer[] | null;
     /** the team snapshot (GLOSSARY.md); null for drafts and episodes published before it existed */
     teams: StudioTeam[] | null;
+    /** the flashback snapshots (GLOSSARY.md) its flashback cuts resolve against; null when it has none */
+    flashbackSnapshots: FlashbackSnapshots | null;
 }
 
 const pilot = (): Episode => {
     const { summary } = episodeFrom(PILOT_SCRIPT, { slug: PILOT_SLUG });
     return {
         id: null, slug: PILOT_SLUG, title: summary.title, season: summary.season, week: summary.week,
-        durationMs: summary.runtime, publishedAt: scriptAirDate(summary.date), script: PILOT_SCRIPT, players: pilotPlayers, teams: pilotTeams,
+        durationMs: summary.runtime, publishedAt: scriptAirDate(summary.date), script: PILOT_SCRIPT, players: pilotPlayers, teams: pilotTeams, flashbackSnapshots: null,
     };
 };
 
 const summary = sql`id, slug, title, season, week, duration_ms as "durationMs", published_at::text as "publishedAt"`;
+/** what a show draws its monitor graphics from */
+const snapshots = sql`players, teams, flashback_snapshots as "flashbackSnapshots"`;
 
 /** published episodes, newest first, with the pilot at the end unless it was republished */
 export const getPublishedEpisodes = cached(async (): Promise<EpisodeSummary[]> => {
@@ -60,10 +64,10 @@ export const getPublishedEpisodes = cached(async (): Promise<EpisodeSummary[]> =
 }, 'coachs-corner-episodes-v6', [COACHS_CORNER_TAG]);
 
 export const getPublishedEpisode = cached(async (slug: string): Promise<Episode | null> => {
-    const [row] = await rows<Episode>(sql`select ${summary}, script, players, teams from league.coachs_corner_episodes where slug = ${slug} limit 1`);
+    const [row] = await rows<Episode>(sql`select ${summary}, script, ${snapshots} from league.coachs_corner_episodes where slug = ${slug} limit 1`);
     if (row?.publishedAt) return row;
     return slug === PILOT_SLUG ? pilot() : null;
-}, 'coachs-corner-episode-v8', slug => [episodeTag(slug)]);
+}, 'coachs-corner-episode-v9', slug => [episodeTag(slug)]);
 
 // ---------- admin ----------
 
@@ -73,7 +77,7 @@ export const getAllEpisodes = () => rows<EpisodeSummary & { id: number; updatedA
     select ${summary}, updated_at::text as "updatedAt" from league.coachs_corner_episodes order by updated_at desc`);
 
 export const getEpisodeById = async (id: number): Promise<AdminEpisode | null> => {
-    const [row] = await rows<AdminEpisode>(sql`select ${summary}, script, players, teams, updated_at::text as "updatedAt"
+    const [row] = await rows<AdminEpisode>(sql`select ${summary}, script, ${snapshots}, updated_at::text as "updatedAt"
         from league.coachs_corner_episodes where id = ${id} limit 1`);
     return row ?? null;
 };

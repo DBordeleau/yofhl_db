@@ -4,12 +4,13 @@ import { memo, useCallback, useEffect, useId, useLayoutEffect, useRef, useState 
 import Artwork, { HostArtwork, Poppy } from './artwork';
 import { artFor, CAST, CHARACTERS, gestureAction, lapelFor, type CharacterId, type Lapel } from '@/lib/coachs-corner/cast';
 import type { Episode } from '@/lib/coachs-corner/episode';
+import type { Graphic } from '@/lib/coachs-corner/script';
 import type { CaptionFrame, Frame, HostFrame, Line } from '@/lib/coachs-corner/timeline';
 import { INTRO_MS } from '@/lib/coachs-corner/timeline';
 import type { BumperState } from '@/lib/coachs-corner/transport';
 import { flashbackLook } from '@/lib/coachs-corner/flashback-look';
 import { reactionParticles, reactionStill, type Particle } from '@/lib/coachs-corner/reactions';
-import type { StudioBanner, StudioPlayer, StudioTeam } from '@/lib/coachs-corner/teams';
+import { snapshotsFor, type FlashbackSnapshots, type StudioBanner, type StudioPlayer, type StudioTeam } from '@/lib/coachs-corner/teams';
 import Monitor, { spillColour } from './monitor';
 import styles from './coachs-corner.module.css';
 
@@ -338,6 +339,8 @@ function FlashbackRipple({ id, ripple, progress }: { id: string; ripple: number;
 
 /** How far into the segment a line can start and still get the chyron, which runs its own 6 s animation. */
 const CHYRON_WINDOW_MS = 6000;
+/** what the monitor shows for a flashback cut its week can't show */
+const STATIC: Graphic = { type: 'static' };
 
 /** Skip every finite animation under an element to its end; looping ones keep running. */
 const finishEntrances = (el: Element | null | undefined) => {
@@ -353,6 +356,7 @@ export interface StudioProps {
     jumped: boolean;
     teams: StudioTeam[];
     players: StudioPlayer[];
+    flashbacks?: FlashbackSnapshots | null;
     banners: StudioBanner[];
     started: boolean;
     playing: boolean;
@@ -362,7 +366,7 @@ export interface StudioProps {
     fullscreen?: boolean;
 }
 
-function Studio({ episode, frame, jumped, teams, players, banners, started, playing, bumper, fullscreen }: StudioProps) {
+function Studio({ episode, frame, jumped, teams, players, flashbacks, banners, started, playing, bumper, fullscreen }: StudioProps) {
     const tl = episode.timeline;
     const studioRef = useRef<HTMLDivElement>(null);
     // A jump lands on the monitor's graphic already up. Its fade-in would otherwise start from
@@ -377,8 +381,11 @@ function Studio({ episode, frame, jumped, teams, players, banners, started, play
         const added = tl.art[who].filter(id => !art.current[who].includes(id));
         if (added.length) art.current = { ...art.current, [who]: [...art.current[who], ...added] };
     }
-    const graphic = tl.monitor[frame.monitor].value;
-    const spill = spillColour(graphic, teams);
+    // a flashback cut draws from its week's flashback snapshot, and one its week can't show is static
+    const onScreen = tl.monitor[frame.monitor];
+    const shown = snapshotsFor(onScreen, { teams, players }, flashbacks);
+    const graphic = shown ? onScreen.value : STATIC;
+    const spill = spillColour(graphic, shown?.teams ?? teams);
     const live = started && frame.phase !== 'intro';
     const overtime = frame.clock < 0;
     // A jump that lands in a flashback's transition holds as a cut until the transition ends.
@@ -405,7 +412,7 @@ function Studio({ episode, frame, jumped, teams, players, banners, started, play
                         <div className={styles.soffit} aria-hidden="true">{Array.from({ length: 7 }, (_, i) => <i key={i} />)}</div>
                         <div className={styles.deskTop} aria-hidden="true" />
                         <div className={styles.spill} aria-hidden="true" />
-                        <Monitor graphic={graphic} index={frame.monitor} previous={tl.monitor[frame.monitor - 1]?.value} teams={teams} players={players} running={playing} />
+                        <Monitor graphic={graphic} index={frame.monitor} previous={tl.monitor[frame.monitor - 1]?.value} teams={shown?.teams ?? teams} players={shown?.players ?? players} running={playing} />
                         {CHARACTERS.map(who => <Host key={who} who={who} host={frame.hosts[who]} jumped={jumped} art={art.current![who]} lapel={frame.lapel ?? undefined} />)}
                         <div className={styles.keyLight} aria-hidden="true" />
                         <div className={styles.desk} aria-hidden="true">

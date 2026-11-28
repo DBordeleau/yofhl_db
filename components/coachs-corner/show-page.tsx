@@ -33,7 +33,7 @@ export default function ShowPage({ episode, compiled, episodes, teams, players, 
                     <EpisodePicker episodes={guide} current={episode.slug} />
                 </header>
 
-                <EpisodePlayer key={episodeSeenKey(episode)} episodeKey={episodeSeenKey(episode)} script={episode.script} slug={episode.slug} teams={teams} players={players} banners={banners}
+                <EpisodePlayer key={episodeSeenKey(episode)} episodeKey={episodeSeenKey(episode)} script={episode.script} slug={episode.slug} teams={teams} players={players} flashbacks={episode.flashbackSnapshots} banners={banners}
                     nextHref={previous ? `/coachs-corner/${previous.slug}` : undefined}
                     share={episodeShareCard({ ...episode, durationMs: compiled.summary.runtime }, compiled)} />
             </div>

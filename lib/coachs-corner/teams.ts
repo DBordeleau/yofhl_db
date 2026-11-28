@@ -1,4 +1,4 @@
-import type { Diagnostic, PlayerRef, TeamRef } from './script';
+import { graphicPlayers, graphicTeams, type Diagnostic, type Graphic, type PlayerRef, type TeamRef } from './script';
 
 // Scripts refer to teams loosely: an abbreviation (HH), an owner's first name (Jeremy), the full team name
 // or a word from it (Hooterville). Every surface resolves them here, against a studio team list (GLOSSARY.md):
@@ -90,4 +90,24 @@ export interface StudioBanner {
 export const findPlayer = (players: StudioPlayer[], ref: PlayerRef) => {
     const named = (p: StudioPlayer) => norm(p.name) === norm(ref.name);
     return (ref.id ? players.find(p => p.id === ref.id) ?? players.find(p => !p.id && named(p)) : players.find(named)) ?? null;
+};
+
+/** The teams and players one monitor cut draws from. */
+export interface Snapshots { teams: StudioTeam[]; players: StudioPlayer[] }
+
+/** An episode's flashback snapshots (GLOSSARY.md), by week key (FlashbackWeek): each half is null when that week's episode had none. */
+export type FlashbackSnapshots = Record<string, { teams: StudioTeam[] | null; players: StudioPlayer[] | null }>;
+
+/**
+ * What a monitor cut resolves against (docs/adr/0012): a cut outside a flashback gets the episode's own snapshots, and a
+ * flashback cut its week's flashback snapshot. A flashback cut gets nothing, and the monitor shows static, when its week
+ * wasn't copied, when it names a team and the week has no team snapshot, or when the week's player snapshot lacks a player it cites.
+ */
+export const snapshotsFor = (cut: { value: Graphic; flashbackWeek?: string | null }, episode: Snapshots, flashbacks: FlashbackSnapshots | null | undefined): Snapshots | null => {
+    if (cut.flashbackWeek === undefined) return episode;
+    const week = cut.flashbackWeek === null ? undefined : flashbacks?.[cut.flashbackWeek];
+    if (!week || (!week.teams && graphicTeams(cut.value).length)) return null;
+    const players = week.players ?? [];
+    if (!graphicPlayers(cut.value).every(ref => findPlayer(players, ref))) return null;
+    return { teams: week.teams ?? [], players };
 };
