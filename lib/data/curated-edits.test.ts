@@ -244,7 +244,7 @@ test('curated edits against disposable Postgres', async t => {
             'an import never overwrites a managed identity');
     });
 
-    await t.test('a replaced logo is orphaned only when no season or team snapshot still uses it', async () => {
+    await t.test('a replaced logo is orphaned only when no season, team snapshot or flashback snapshot still uses it', async () => {
         assert.deepEqual(await edits.saveTeamIdentity(owner, { franchiseId: 1, version: 3, name: 'Renamed', logoUrl: '/team-logos/1/b.webp' }, recorder()),
             { ok: true, orphanedLogoUrl: '/team-logos/1/a.webp' });
         await client.exec("update league.team_seasons set logo_url = '/team-logos/1/b.webp' where id = 3");
@@ -256,6 +256,10 @@ test('curated edits against disposable Postgres', async t => {
         await edits.saveTeamIdentity(owner, { franchiseId: 1, version, name: 'Renamed', logoUrl: '/pvlslogo.png' }, recorder());
         assert.deepEqual(await edits.saveTeamIdentity(owner, { franchiseId: 1, version: version + 1, name: 'Renamed', logoUrl: '/team-logos/1/d.webp' }, recorder()),
             { ok: true, orphanedLogoUrl: null }, "the bundled pilot's team snapshot still shows it");
+        await client.query(`insert into league.coachs_corner_episodes (slug, title, script, duration_ms, flashback_snapshots)
+            values ('flashing-back', 'Flashing back', '', 1000, $1)`, [JSON.stringify({ '2027 week 3': { teams: null, players: null }, '2027 week 4': { teams: [{ id: 1, logo: '/team-logos/1/d.webp' }], players: null } })]);
+        assert.deepEqual(await edits.saveTeamIdentity(owner, { franchiseId: 1, version: version + 2, name: 'Renamed', logoUrl: '/team-logos/1/e.webp' }, recorder()),
+            { ok: true, orphanedLogoUrl: null }, 'a flashback snapshot still shows it');
     });
 
     const colours = { primary: '#123ABC', secondary: '#D24015', tertiary: '#FFFFFF', treatment: 'stripes' } as const;

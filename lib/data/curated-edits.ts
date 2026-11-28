@@ -242,8 +242,8 @@ export async function checkTeamEditable(actor: Actor, franchiseId: number, versi
 
 // A franchise's current identity. A missing logo keeps the current one. Version 0 creates the
 // franchise's first managed identity, which only an admin may do. Season identities never change.
-// orphanedLogoUrl is the replaced logo, set only when no team season and no episode's team snapshot
-// (the bundled pilot's included) still shows it. A logo a team snapshot uses is kept for good.
+// orphanedLogoUrl is the replaced logo, set only when no team season, no episode's team snapshot
+// (the bundled pilot's included) and no flashback snapshot still shows it. A logo a team snapshot uses is kept for good.
 export async function saveTeamIdentity(actor: Actor, changes: { franchiseId: number; version: number; name: string; logoUrl?: string | null }, options: EditOptions = {}):
     Promise<{ ok: true; orphanedLogoUrl: string | null } | Rejected<TeamRejection>> {
     const { franchiseId: id, version, name } = changes;
@@ -265,6 +265,8 @@ export async function saveTeamIdentity(actor: Actor, changes: { franchiseId: num
                               and not exists (select 1 from league.team_seasons s where s.logo_url = before.logo_url)
                               and not exists (select 1 from league.coachs_corner_episodes e, jsonb_array_elements(e.teams) t
                                               where t->>'logo' = before.logo_url)
+                              and not exists (select 1 from league.coachs_corner_episodes e
+                                              where jsonb_path_exists(e.flashback_snapshots, '$.*.teams[*] ? (@.logo == $logo)', jsonb_build_object('logo', before.logo_url)))
                               ${pilotLogos.length ? sql`and before.logo_url not in ${pilotLogos}` : sql``}
                              then before.logo_url end as orphaned`);
     if (!saved) return teamRejection(actor, id);
