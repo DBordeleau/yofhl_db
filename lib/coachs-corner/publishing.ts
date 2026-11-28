@@ -3,13 +3,15 @@ import { rows } from '../data/db';
 import { COACHS_CORNER_TAG, episodeTag, getPlayerSnapshot, pilotEpisode, type Episode } from '../data/coachs-corner';
 import { episodeFrom } from './episode';
 import { snapshotMessage } from './player-snapshot';
-import type { FlashbackWeek } from './script';
+import { graphicPlayers, graphicTeams, type FlashbackWeek } from './script';
+import type { Timeline } from './timeline';
 import { loadStudioTeams } from './studio-teams';
-import { findPlayer, teamDiagnostics, type FlashbackSnapshots } from './teams';
+import { findPlayer, teamDiagnostics, type FlashbackSnapshots, type StudioPlayer } from './teams';
 
 export interface EpisodeInput { id: number | null; slug: string; script: string; publish?: boolean }
 export interface EpisodeWrite { id: number; slug: string; oldSlug: string | null; publicChanged: boolean }
-export type SaveResult = EpisodeWrite | { error: string };
+/** `notices` are what the producer should know about a save that went through, such as flashback cuts that will show static */
+export type SaveResult = (EpisodeWrite & { notices: string[] }) | { error: string };
 
 /** Only public changes invalidate the archive, navigation, and affected episodes. */
 export function publicationEffects(change: EpisodeWrite) {
@@ -29,6 +31,35 @@ const violatedUnique = (error: unknown): string | null => {
     return 'cause' in error ? violatedUnique(error.cause) : null;
 };
 const PUBLISHED_WEEK = 'coachs_corner_one_published_week';
+
+const cutCount = (n: number) => `${n} ${n === 1 ? 'cut' : 'cuts'} will show static`;
+/**
+ * One notice per flashback week and reason for the cuts that will show static (snapshotsFor): the week has no team
+ * snapshot and the cut names a team, or the week's player snapshot lacks a player the cut cites.
+ */
+const staticFlashbackNotices = (monitor: Timeline['monitor'], flashbacks: FlashbackSnapshots): string[] => {
+    const weeks = new Map<string, { teamless: Set<number>; lacking: Set<number>; missing: Set<string> }>();
+    for (const cut of monitor) {
+        if (typeof cut.flashbackWeek !== 'string') continue;
+        const copy = flashbacks[cut.flashbackWeek];
+        if (!copy) continue;
+        const week = weeks.get(cut.flashbackWeek) ?? { teamless: new Set(), lacking: new Set(), missing: new Set() };
+        weeks.set(cut.flashbackWeek, week);
+        if (!copy.teams && graphicTeams(cut.value).length) { week.teamless.add(cut.line); continue; }
+        const players: StudioPlayer[] = copy.players ?? [];
+        const missing = graphicPlayers(cut.value).filter(ref => !findPlayer(players, ref));
+        if (!missing.length) continue;
+        week.lacking.add(cut.line);
+        missing.forEach(ref => week.missing.add(ref.name));
+    }
+    return [...weeks].flatMap(([key, week]) => {
+        const named = key === 'pilot' ? 'the pilot' : key;
+        return [
+            ...(week.teamless.size ? [`Flashback to ${named}: source has no team snapshot, ${cutCount(week.teamless.size)}.`] : []),
+            ...(week.lacking.size ? [`Flashback to ${named}: source’s player snapshot lacks ${[...week.missing].join(', ')}, ${cutCount(week.lacking.size)}.`] : []),
+        ];
+    });
+};
 
 /** A flashback week's copy of the snapshots it aired with: the bundled pilot's, or the one other episode published as that season and week. */
 const copyFlashbackWeek = async (week: FlashbackWeek, self: number | null): Promise<FlashbackSnapshots[string] | null> => {
@@ -62,6 +93,7 @@ export async function saveEpisodeRecord(input: EpisodeInput): Promise<SaveResult
     let snapshot: string | null = null;
     let teamSnapshot: string | null = null;
     let flashbackSnapshots: string | null = null;
+    let notices: string[] = [];
     if (publish) {
         const [stored] = input.id === null ? [] : await rows<Pick<Episode, 'players' | 'teams' | 'flashbackSnapshots'>>(sql`
             select players, teams, flashback_snapshots as "flashbackSnapshots" from league.coachs_corner_episodes where id = ${input.id}`);
@@ -91,6 +123,7 @@ export async function saveEpisodeRecord(input: EpisodeInput): Promise<SaveResult
         snapshot = JSON.stringify([...kept, ...added?.players ?? []]);
         teamSnapshot = JSON.stringify(teams);
         flashbackSnapshots = Object.keys(flashbacks).length ? JSON.stringify(flashbacks) : null;
+        notices = staticFlashbackNotices(episode.timeline.monitor, flashbacks);
     }
     try {
         const [row] = input.id !== null ? await rows<EpisodeWrite>(sql`
@@ -115,7 +148,7 @@ export async function saveEpisodeRecord(input: EpisodeInput): Promise<SaveResult
                 returning id, slug, null::text as "oldSlug", ${publish}::boolean as "publicChanged"`);
         // The condition lives in the UPDATE, not a separate check: a stale editor
         // cannot save a draft over an episode another tab just published.
-        return row ?? { error: 'This episode is published or no longer exists. Reload it and use “Update published episode” to change a live episode.' };
+        return row ? { ...row, notices } : { error: 'This episode is published or no longer exists. Reload it and use “Update published episode” to change a live episode.' };
     } catch (error) {
         const violated = violatedUnique(error);
         if (violated === PUBLISHED_WEEK) {

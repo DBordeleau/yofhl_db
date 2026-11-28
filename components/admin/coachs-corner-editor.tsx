@@ -43,7 +43,7 @@ export default function ScriptEditor({ episode, teams, banners = [] }: { episode
     const [text, setText] = useState(episode.script);
     const [slug, setSlug] = useState(episode.slug);
     const [slugTouched, setSlugTouched] = useState(!!episode.slug);
-    const [message, setMessage] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
+    const [message, setMessage] = useState<{ tone: 'ok' | 'notice' | 'error'; text: string } | null>(null);
     const [pending, startTransition] = useTransition();
     const [cue, setCue] = useState<{ t: number; n: number }>();
     const [playingLine, setPlayingLine] = useState<number | null>(null);
@@ -120,7 +120,8 @@ export default function ScriptEditor({ episode, teams, banners = [] }: { episode
         try { result = await saveEpisode({ id: episode.id, slug: effectiveSlug, script: text, publish }); }
         catch { setMessage({ tone: 'error', text: 'Could not save the episode. Please retry; your text is still here.' }); return; }
         if ('error' in result) { setMessage({ tone: 'error', text: result.error }); return; }
-        setMessage({ tone: 'ok', text: publish ? 'Published.' : 'Saved.' });
+        // notices never block a save; they say what the producer would otherwise find only by watching
+        setMessage({ tone: result.notices.length ? 'notice' : 'ok', text: [publish ? 'Published.' : 'Saved.', ...result.notices].join(' ') });
         if (!episode.id) router.replace(`/admin/coachs-corner/${result.id}`);
         else router.refresh();
     });
@@ -186,7 +187,7 @@ export default function ScriptEditor({ episode, teams, banners = [] }: { episode
                     </button>
                     {episode.publishedAt && <button type="button" onClick={unpublish} disabled={pending} className="min-h-11 rounded-xl px-3 text-sm font-bold text-ink-soft hover:text-ink">Unpublish</button>}
                     {episode.id && <button type="button" onClick={remove} disabled={pending} className="ml-auto min-h-11 rounded-xl px-3 text-sm font-bold text-rink-red hover:bg-[#fde8eb]">Delete</button>}
-                    {message && <span role="status" className={`text-sm font-semibold ${message.tone === 'error' ? 'text-rink-red' : 'text-[#1E7A4D]'}`}>{message.text}</span>}
+                    {message && <span role="status" className={`text-sm font-semibold ${message.tone === 'error' ? 'text-rink-red' : message.tone === 'notice' ? 'text-[#8A5A00]' : 'text-[#1E7A4D]'}`}>{message.text}</span>}
                 </div>
 
                 <div className="mt-4 rounded-2xl border border-line bg-white p-4" aria-live="polite">

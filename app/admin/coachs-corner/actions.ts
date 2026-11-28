@@ -15,12 +15,12 @@ const afterWrite = (change: EpisodeWrite | undefined) => {
     effects.paths.forEach(path => revalidatePath(path));
 };
 
-export async function saveEpisode(input: EpisodeInput): Promise<{ id: number; slug: string } | { error: string }> {
+export async function saveEpisode(input: EpisodeInput): Promise<{ id: number; slug: string; notices: string[] } | { error: string }> {
     await requireAdmin();
     const result = await saveEpisodeRecord(input);
     if ('error' in result) return result;
     afterWrite(result);
-    return { id: result.id, slug: result.slug };
+    return { id: result.id, slug: result.slug, notices: result.notices };
 }
 
 export async function unpublishEpisode(id: number) {
