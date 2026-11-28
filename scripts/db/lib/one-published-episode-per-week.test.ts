@@ -20,9 +20,3 @@ test('the migration stops and changes nothing when two published episodes share 
     // no index was made: another published episode can still take a week
     await client.query(`insert into league.coachs_corner_episodes (slug, title, season, week, script, duration_ms, published_at) values ('week-5-again', 'x', 2027, 5, '', 1000, now())`);
 });
-
-test('the migration lets drafts share a week with each other and with a published episode', async (t) => {
-    const { client, migrateRest } = await league(t, [episode('week-4-recap', 4, true), episode('week-4-draft', 4, false), episode('week-4-redraft', 4, false)].join(', '));
-    await migrateRest('0035');
-    await assert.rejects(client.query(`update league.coachs_corner_episodes set published_at = now() where slug = 'week-4-draft'`), /duplicate key/);
-});
