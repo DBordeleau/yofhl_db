@@ -38,12 +38,18 @@ const CHEATS: [string, string][] = [
     [`lapel: ${LAPELS.join(' · ')}`, 'Front matter: worn on both hosts’ lapels all episode.'],
 ];
 
+type Status = { tone: 'ok' | 'notice' | 'error'; text: string };
+// A new episode's first save replaces /new with the episode's own URL, which mounts a fresh editor. Its status line,
+// notices included, waits here for that editor to pick it up.
+let carried: { id: number; status: Status } | null = null;
+
 export default function ScriptEditor({ episode, teams, banners = [] }: { episode: EditableEpisode; teams: StudioTeam[]; banners?: StudioBanner[] }) {
     const router = useRouter();
     const [text, setText] = useState(episode.script);
     const [slug, setSlug] = useState(episode.slug);
     const [slugTouched, setSlugTouched] = useState(!!episode.slug);
-    const [message, setMessage] = useState<{ tone: 'ok' | 'notice' | 'error'; text: string } | null>(null);
+    const [message, setMessage] = useState<Status | null>(() => (carried && carried.id === episode.id ? carried.status : null));
+    useEffect(() => { if (carried?.id === episode.id) carried = null; }, [episode.id]);
     const [pending, startTransition] = useTransition();
     const [cue, setCue] = useState<{ t: number; n: number }>();
     const [playingLine, setPlayingLine] = useState<number | null>(null);
@@ -121,9 +127,12 @@ export default function ScriptEditor({ episode, teams, banners = [] }: { episode
         catch { setMessage({ tone: 'error', text: 'Could not save the episode. Please retry; your text is still here.' }); return; }
         if ('error' in result) { setMessage({ tone: 'error', text: result.error }); return; }
         // notices never block a save; they say what the producer would otherwise find only by watching
-        setMessage({ tone: result.notices.length ? 'notice' : 'ok', text: [publish ? 'Published.' : 'Saved.', ...result.notices].join(' ') });
-        if (!episode.id) router.replace(`/admin/coachs-corner/${result.id}`);
-        else router.refresh();
+        const status: Status = { tone: result.notices.length ? 'notice' : 'ok', text: [publish ? 'Published.' : 'Saved.', ...result.notices].join(' ') };
+        setMessage(status);
+        if (!episode.id) {
+            carried = { id: result.id, status };
+            router.replace(`/admin/coachs-corner/${result.id}`);
+        } else router.refresh();
     });
 
     const unpublish = () => startTransition(async () => {
