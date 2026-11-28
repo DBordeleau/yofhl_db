@@ -618,4 +618,8 @@ export const coachsCornerEpisodes = league.table('coachs_corner_episodes', {
     publishedAt: timestamp('published_at', { withTimezone: true, mode: 'string' }),
     createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'string' }).notNull().defaultNow(),
-}, (t) => [index('coachs_corner_published').on(t.publishedAt)]);
+}, (t) => [
+    index('coachs_corner_published').on(t.publishedAt),
+    // a flashback header names a season and week, so only one published episode may hold each (docs/adr/0013); drafts can share
+    uniqueIndex('coachs_corner_one_published_week').on(t.season, t.week).where(sql`${t.publishedAt} is not null`),
+]);

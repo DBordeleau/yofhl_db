@@ -246,6 +246,13 @@
       "when": 1795620756896,
       "tag": "0034_career_fpg_games_played",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1795885522648,
+      "tag": "0035_one_published_episode_per_week",
+      "breakpoints": true
     }
   ]
 }

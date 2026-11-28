@@ -85,7 +85,7 @@ export const pilotEpisode = pilot;
 /** The live studio team list. An owner's rename or new colours expire it through the tags they already expire. */
 export const getStudioTeams = cached(() => loadStudioTeams(), 'coachs-corner-studio-teams-v1', [leagueTags.franchiseCards, leagueTags.branding]);
 
-/** An episode shows the teams it aired with. One published before team snapshots follows the live list until republished. */
+/** An episode shows the teams it aired with. One published before team snapshots follows the live list until its next publish stores one. */
 export const getEpisodeTeams = (episode: Pick<Episode, 'teams'>): Promise<StudioTeam[]> =>
     episode.teams !== null ? Promise.resolve(episode.teams) : getStudioTeams();
 
