@@ -58,15 +58,17 @@ const staticFlashbackNotices = (monitor: Timeline['monitor'], flashbacks: Flashb
     });
 };
 
+/** the one episode other than `self` published as that season and week, with the snapshots it aired with */
+const publishedAs = async (season: number | null, week: number | null, self: number | null) => {
+    const [found] = await rows<{ title: string; slug: string } & FlashbackSnapshot>(sql`select title, slug, teams, players from league.coachs_corner_episodes
+        where season = ${season} and week = ${week} and published_at is not null and id <> ${self ?? 0} limit 1`);
+    return found ?? null;
+};
+
 /** A flashback week's copy of the snapshots it aired with: the bundled pilot's, or the one other episode published as that season and week. */
 const copyFlashbackWeek = async (week: FlashbackWeek, self: number | null): Promise<FlashbackSnapshot | null> => {
-    if ('pilot' in week.source) {
-        const { teams, players } = pilotEpisode();
-        return { teams, players };
-    }
-    const [found] = await rows<FlashbackSnapshot>(sql`select teams, players from league.coachs_corner_episodes
-        where season = ${week.source.season} and week = ${week.source.week} and published_at is not null and id <> ${self ?? 0}`);
-    return found ?? null;
+    const found = 'pilot' in week.source ? pilotEpisode() : await publishedAs(week.source.season, week.source.week, self);
+    return found && { teams: found.teams, players: found.players };
 };
 
 // Called only by authenticated server actions. Keeping writes here also lets the
@@ -152,8 +154,7 @@ export async function saveEpisodeRecord(input: EpisodeInput): Promise<SaveResult
     } catch (error) {
         const violation = uniqueViolation(error);
         if (violation?.constraint === PUBLISHED_WEEK) {
-            const [holder] = await rows<{ title: string; slug: string }>(sql`select title, slug from league.coachs_corner_episodes
-                where season = ${season} and week = ${week} and published_at is not null and id <> ${input.id ?? 0} limit 1`);
+            const holder = await publishedAs(season, week, input.id);
             const named = holder ? `“${holder.title}” (${holder.slug})` : 'Another episode';
             return { error: `${named} is already published as ${season} week ${week}. Unpublish it or change this episode’s week first.` };
         }
