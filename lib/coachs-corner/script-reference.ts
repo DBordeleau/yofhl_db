@@ -46,4 +46,5 @@ export const GRAPHIC_REFERENCE: readonly string[] = [
     'split "Alexis Lafreniere" "FP/G" Lali 3.00 "2020–25", JAGR 5.11 "This season"',
     'wire claim JAGR "Ryan O\'Reilly" "Mon. Nov. 9" fpts 83.75 fpg 5.58',
     'wire swap HH "Mackenzie Blackwood" "John Gibson"',
+    'trophy "Jagr Cup" "Quinn Hughes" "2018–19", "Leon Draisaitl" never',
 ];

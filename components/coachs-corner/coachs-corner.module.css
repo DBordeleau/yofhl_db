@@ -894,14 +894,56 @@
 .gStandings col:nth-child(2), .gStandings col:nth-child(3) { width: 9%; }
 .gStandings col:last-child { width: 20%; }
 .gStandings thead { background: #c8102e; }
-.gStandings th, .gStandings td { height: 3.2cqw; padding: .15cqw 1cqw; font-size: 2.5cqw; line-height: 1.15; font-weight: 700; text-align: center; }
+.gStandings th, .gStandings td { height: 3.9cqw; padding: .15cqw 1cqw; font-size: 2.9cqw; line-height: 1.1; font-weight: 700; text-align: center; }
 .gStandings th:first-child { text-align: left; }
 .gStandings th:last-child, .gStandings td:last-child { text-align: right; }
+/* the points are what the hosts argue about: the biggest, brightest figure on the table */
+.gStandings td:last-child { font-family: var(--display); font-size: 3.4cqw; line-height: 1; font-weight: 900; color: #ffd25a; }
 .gStandings tbody tr { border-bottom: 1px solid rgba(255, 255, 255, .16); }
 .gStandings tbody tr:nth-child(even) { background: rgba(255, 255, 255, .045); }
 .gStandings tbody th > span { display: flex; align-items: center; gap: 1.2cqw; }
-.gStandings .gLogo { flex: 0 0 2.9cqw; width: 2.9cqw; height: 2.9cqw; }
+.gStandings .gLogo { flex: 0 0 3.3cqw; width: 3.3cqw; height: 3.3cqw; }
 .gStandings b { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.gStandings[data-short] th, .gStandings[data-short] td { height: 6.4cqw; font-size: 3.6cqw; }
+.gStandings[data-short] td:last-child { font-size: 5cqw; }
+.gStandings[data-short] .gLogo { flex-basis: 4.6cqw; width: 4.6cqw; height: 4.6cqw; }
+
+.gTrophy {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    grid-template-columns: 44% 1fr;
+    align-items: center;
+    gap: 3cqw;
+    padding: 2cqw 5cqw 2cqw 0;
+    overflow: hidden;
+    background: radial-gradient(70% 110% at 18% 55%, #5c4612, #0b1129 72%);
+}
+
+.gTrophyArt {
+    width: 100%;
+    height: 54cqw;
+    object-fit: contain;
+    filter: drop-shadow(0 1.4cqw 2.4cqw rgba(0, 0, 0, .6));
+    animation: trophy-in .45s cubic-bezier(.2, .8, .2, 1) both;
+}
+
+.gTrophyBody { min-width: 0; }
+.gTrophyBody .gSlab { font-size: 5cqw; }
+.gTrophy ul { display: grid; gap: 2.2cqw; margin: 3.4cqw 0 0; padding: 0; list-style: none; }
+.gTrophy li {
+    display: grid;
+    gap: .5cqw;
+    padding-bottom: 1.8cqw;
+    border-bottom: 1px solid rgba(255, 255, 255, .14);
+    animation: row-in .3s cubic-bezier(.2, .8, .2, 1) both;
+    animation-delay: calc(var(--row, 0) * 160ms + 200ms);
+}
+.gTrophy li b { overflow: hidden; font-size: 4.8cqw; font-weight: 800; white-space: nowrap; text-overflow: ellipsis; }
+.gTrophy li span { font-family: var(--display); font-size: 7.4cqw; line-height: 1; font-weight: 900; color: #ffd25a; font-variant-numeric: tabular-nums; }
+.gTrophy li[data-never] span { color: #ff5d5d; font-style: italic; text-transform: uppercase; }
+
+@keyframes trophy-in { from { opacity: 0; scale: .88; } to { opacity: 1; scale: 1; } }
 
 .gList {
     position: absolute;
@@ -2056,7 +2098,7 @@
     .host[data-desk-action] .body { transform: none; }
     .deskImpact { display: none; }
     .world { transition: none; }
-    .punch, .jolt, .host, .breath, .body, .plate, .word > span, .picture, .cut, .chyron, .gVs, .gPickNo, .gPickWho, .gStatValue, .gStatShot, .gList li, .gCompare li, .gNum, .gNumPlayer, .gShot, .gPlayerText, .gHeart, .gLeads, .gGap li, .bumper, .bumper * {
+    .punch, .jolt, .host, .breath, .body, .plate, .word > span, .picture, .cut, .chyron, .gVs, .gPickNo, .gPickWho, .gStatValue, .gStatShot, .gList li, .gCompare li, .gNum, .gNumPlayer, .gShot, .gPlayerText, .gHeart, .gLeads, .gGap li, .gTrophyArt, .gTrophy li, .bumper, .bumper * {
         animation: none !important;
     }
     .body img, .body img[data-on] { transition: none; }

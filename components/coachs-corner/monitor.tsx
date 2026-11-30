@@ -3,6 +3,7 @@
 import { memo, useEffect, useRef } from 'react';
 import type { Graphic, WireStats } from '@/lib/coachs-corner/script';
 import { findPlayer, findTeam, type StudioPlayer, type StudioTeam } from '@/lib/coachs-corner/teams';
+import { findAward } from '@/lib/awards';
 import { seasonLabel } from '@/lib/league';
 import styles from './coachs-corner.module.css';
 
@@ -331,7 +332,8 @@ function Picture({ graphic, teams, players, running }: { graphic: Graphic; teams
         }
         case 'standings':
             return (
-                <div className={styles.gStandings}>
+                // a short table gets taller rows, so its points read from across the studio
+                <div className={styles.gStandings} data-short={graphic.rows.length <= 6 || undefined}>
                     <table>
                         <caption>{graphic.title}</caption>
                         <colgroup><col /><col /><col /><col /></colgroup>
@@ -419,6 +421,28 @@ function Picture({ graphic, teams, players, running }: { graphic: Graphic; teams
                     </ol>
                 </div>
             );
+        case 'trophy': {
+            const award = findAward(graphic.award);
+            return (
+                <div className={styles.gTrophy}>
+                    {award?.image && (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={award.image} alt="" className={styles.gTrophyArt} />
+                    )}
+                    <div className={styles.gTrophyBody}>
+                        <span className={styles.gSlab}>{award?.name ?? graphic.award}</span>
+                        <ul>
+                            {graphic.rows.map((row, i) => (
+                                <li key={i} data-never={row.won === null || undefined} style={{ '--row': i } as React.CSSProperties}>
+                                    <b>{row.name}</b>
+                                    <span>{row.won ?? 'Never'}</span>
+                                </li>
+                            ))}
+                        </ul>
+                    </div>
+                </div>
+            );
+        }
     }
 }
 
@@ -437,6 +461,7 @@ export const spillColour = (graphic: Graphic, teams: StudioTeam[]) => {
         case 'player': return graphic.mood === 'hearts' ? '#ff4f7b' : findTeam(teams, graphic.team)?.primary ?? '#2a4d9c';
         case 'wire': return findTeam(teams, graphic.team)?.primary ?? '#d9a12b';
         case 'split': return findTeam(teams, graphic.sides[1].team)?.primary ?? '#2a4d9c';
+        case 'trophy': return '#d9a12b';
         default: return '#2a4d9c';
     }
 };
