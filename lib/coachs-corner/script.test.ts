@@ -198,6 +198,28 @@ RON: Hi.`);
     }
 });
 
+test('a trophy card names a league award and who won it when, or never', () => {
+    const script = parseScript(`${head}>> trophy "Jagr Cup" "Quinn Hughes" "2018–19", "Leon Draisaitl" never
+>> trophy le-magnifique "Leon Draisaitl" "2019–20, 2020–21" | "Connor McDavid" NEVER
+RON: Hi.`);
+    assert.equal(hasErrors(script), false);
+    const graphics = script.events.flatMap(e => e.kind === 'stage' ? e.cues : []).map(c => c.type === 'monitor' && c.graphic);
+    assert.deepEqual(graphics[0], { type: 'trophy', award: 'jagr-cup', rows: [{ name: 'Quinn Hughes', won: '2018–19' }, { name: 'Leon Draisaitl', won: null }] });
+    // a comma inside quotes stays in its value
+    assert.deepEqual(graphics[1], { type: 'trophy', award: 'le-magnifique', rows: [{ name: 'Leon Draisaitl', won: '2019–20, 2020–21' }, { name: 'Connor McDavid', won: null }] });
+    // the names are words on a card, not player lookups
+    assert.deepEqual(playerRefs(script), []);
+});
+
+test('a trophy card without a known award or 1–4 named rows says how to write it', () => {
+    for (const cue of ['>> trophy', '>> trophy "Stanley Cup" "Quinn Hughes" 2019', '>> trophy "GM of the Year" "Nick" 2026', '>> trophy "Jagr Cup"',
+        '>> trophy "Jagr Cup" Hughes 2019', '>> trophy "Jagr Cup" "Quinn Hughes"', '>> trophy "Jagr Cup" "A" 1, "B" 2, "C" 3, "D" 4, "E" 5']) {
+        const script = parseScript(`${head}${cue}
+RON: Hi.`);
+        assert.ok(script.diagnostics.some(d => d.severity === 'error' && /trophy|league award/.test(d.message)), cue);
+    }
+});
+
 test('wire cards name the move, the team and the players, and their players get headshots', () => {
     const script = parseScript(`${head}>> wire claim JAGR "Ryan O'Reilly" "Mon. Nov. 9 / C · Nashville"
 >> wire drop HUNG "Stuart Skinner"

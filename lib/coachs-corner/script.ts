@@ -2,6 +2,7 @@ import {
     CAST, CHARACTERS, gestureHelp, isLapel, LAPELS, SHOTS, SOUNDS, SPEEDS, resolveDelivery, resolveGesture,
     type CharacterId, type Delivery, type Lapel, type Reaction, type Shot, type Sound,
 } from './cast';
+import { AWARDS, findAward, type AwardId } from '../awards';
 import { EFFECTS } from './effects';
 import { FX_REFERENCE } from './script-reference';
 
@@ -50,7 +51,12 @@ export type Graphic =
     /** one player's number for two teams, the team he left first */
     | { type: 'split'; player: PlayerRef; label?: string; sides: [SplitSide, SplitSide] }
     /** a free-agent move: claimed by, dropped by, a team's swap (player in, player out), or still unclaimed */
-    | { type: 'wire'; action: WireAction; team?: string; player: PlayerRef; out?: PlayerRef; detail?: string; stats?: WireStats[] };
+    | { type: 'wire'; action: WireAction; team?: string; player: PlayerRef; out?: PlayerRef; detail?: string; stats?: WireStats[] }
+    /** a league award's trophy art beside who has won it and when, or who never has */
+    | { type: 'trophy'; award: AwardId; rows: TrophyRow[] };
+
+/** one name on a trophy card: when they won it, as written, or null for never */
+export interface TrophyRow { name: string; won: string | null }
 
 /** one team's half of a split: the team, the player's number there, and an optional line under it */
 export interface SplitSide { team: string; value: string; detail?: string }
@@ -218,7 +224,21 @@ const ID_ERROR = 'Write the Fantrax id without its asterisks, like "Elias Petter
 const fantraxId = (token: string) => /^#([0-9a-z]+)$/i.exec(token)?.[1].toLowerCase();
 const playerRef = (name: string, id: string | undefined): PlayerRef => (id ? { name, id } : { name });
 
-export const GRAPHIC_TYPES = ['off', 'bars', 'static', 'logo', 'title', 'team', 'matchup', 'compare', 'numbers', 'pick', 'stat', 'player', 'gap', 'split', 'list', 'standings', 'wire'] as const;
+/** a cue body's rows: split on commas and pipes, except inside "quotes", so "2019–20, 2020–21" stays one value */
+const splitRows = (body: string) => {
+    const rows: string[] = [];
+    let row = '';
+    let close: string | null = null;
+    for (const ch of body) {
+        if (close) { if (ch === close) close = null; } else if (ch === '"') close = '"'; else if (ch === '“') close = '”';
+        else if (ch === ',' || ch === '|') { rows.push(row); row = ''; continue; }
+        row += ch;
+    }
+    rows.push(row);
+    return rows.map(r => r.trim()).filter(Boolean);
+};
+
+export const GRAPHIC_TYPES = ['off', 'bars', 'static', 'logo', 'title', 'team', 'matchup', 'compare', 'numbers', 'pick', 'stat', 'player', 'gap', 'split', 'list', 'standings', 'wire', 'trophy'] as const;
 
 /** one monitor graphic; graphicTeams says which teams it names */
 export const parseGraphic = (raw: string): { graphic?: Graphic; error?: string } => {
@@ -386,6 +406,24 @@ export const parseGraphic = (raw: string): { graphic?: Graphic; error?: string }
             });
             if (!rows.length) return { error: 'A list needs rows, like >> list "Standings" HUNG 3-0, JAGR 2-1.' };
             return { graphic: { type, title, rows } };
+        }
+        case 'trophy': {
+            // >> trophy "Jagr Cup" "Quinn Hughes" "2018–19", "Leon Draisaitl" never
+            const usage = 'A trophy card names a league award, then 1–4 rows of a quoted name and when they won it, or never, like >> trophy "Jagr Cup" "Quinn Hughes" "2018–19", "Leon Draisaitl" never.';
+            // the award quoted by name, or bare by ID: "Jagr Cup", le-magnifique
+            const awardMatch = rest.match(/^(?:"([^"]*)"|“([^”]*)”|([^\s"“]+))\s*/);
+            if (!awardMatch) return { error: usage };
+            const awardName = awardMatch[1] ?? awardMatch[2] ?? awardMatch[3];
+            const award = AWARDS.find(a => a.id === findAward(awardName)?.id);
+            if (!award) return { error: `“${awardName}” isn’t a league award with trophy art. Use one of: ${AWARDS.map(a => a.name).join(', ')}.` };
+            const rows = splitRows(rest.slice(awardMatch[0].length)).map((row): TrophyRow | null => {
+                const [head, ...tail] = tokenize(row);
+                if (!head?.quoted || !head.value.trim() || !tail.length) return null;
+                const won = tail.map(t => t.value).join(' ');
+                return { name: smarten(head.value), won: /^never$/i.test(won) ? null : smarten(won) };
+            });
+            if (!rows.length || rows.length > 4 || rows.some(row => !row)) return { error: usage };
+            return { graphic: { type, award: award.id, rows: rows as TrophyRow[] } };
         }
         case 'wire': {
             // >> wire claim JAGR "Ryan O'Reilly" "Mon. Nov. 9" · >> wire swap HH "In" "Out" "Sun." · >> wire free "Kent Johnson" "…"
