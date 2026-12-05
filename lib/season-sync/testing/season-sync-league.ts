@@ -16,7 +16,11 @@ export const LEAGUE_ID = 'league27';
 export const FRANCHISES = [1, 2, 3, 4];
 /** Fantrax's first playoff week: the Quarterfinals, then the Semifinals (23) and the two-week Final (24) */
 export const FIRST_PLAYOFF_WEEK = 22;
-const DAY = 86400 * 1000;
+export const QUARTERFINALS = FIRST_PLAYOFF_WEEK;
+export const SEMIFINALS = 23;
+export const FINAL = 24;
+export const HOUR = 3600_000;
+export const DAY = 24 * HOUR;
 /** midnight in Eastern time (the league's time zone), `days` days after October 12, 2026 */
 const easternMidnight = (days: number) => {
     const fiveUtc = Date.UTC(2026, 9, 12 + days, 5);
@@ -38,6 +42,8 @@ export const ROSTER_PERIODS: FantraxRosterPeriod[] = Array.from({ length: 176 },
 /** the roster periods of week `week`: those starting inside it */
 export const daysOf = (week: number) => ROSTER_PERIODS.filter(period =>
     Date.parse(period.startDate) >= Date.parse(WEEKS[week - 1].startDate) && Date.parse(period.startDate) <= Date.parse(WEEKS[week - 1].endDate)).map(period => period.number);
+/** every roster period of the playoffs */
+export const PLAYOFF_DAYS = [...daysOf(QUARTERFINALS), ...daysOf(SEMIFINALS), ...daysOf(FINAL)];
 /** a morning in week 5 */
 export const MID_SEASON = Date.parse('2026-11-14T11:00:00Z');
 /** the moment the last week's seven-day correction window closes */
@@ -247,4 +253,29 @@ export async function seasonSyncLeague(t: TestContext, options: { opened?: boole
     /** an admin marks week `week` final */
     const markFinal = (week: number) => { live.manualFinalWeeks[SEASON] = [...live.manualFinalWeeks[SEASON] ?? [], week]; };
     return { league, fantrax, live, sync, run, read, setStandings, setPlayers, setSkaters, skaterCategories, setPairings, setScores, markFinal, setRoster, refreshStopsAt, failureLogs };
+}
+
+export type SeasonSyncLeague = Awaited<ReturnType<typeof seasonSyncLeague>>;
+
+/** an eight-team league: fxN is franchise N, ranked N, so seeds 1–6 make the playoffs, 1 and 2 with the Quarterfinals' byes */
+export const playoffLeague = (t: TestContext) => seasonSyncLeague(t, { teams: 8 });
+
+/** Fantrax's Quarterfinals as seeded, played and final: 5 beats 4 and 3 beats 6; 7 v 8 is outside the bracket */
+export function playQuarterfinals(league: SeasonSyncLeague) {
+    league.setPairings(QUARTERFINALS, [[null, 1], [5, 4], [null, 2], [6, 3], [7, 8]]);
+    league.setScores(QUARTERFINALS, [[5, 4, 410.5, 398.25], [6, 3, 350, 402.1], [7, 8, 300, 200]]);
+}
+
+/**
+ * The Quarterfinals and Semifinals (1 beats 5, 3 beats 2) played and synced the morning after each, leaving 3 v 1 in
+ * the Final, which Fantrax scores `[3's score, 1's score]` when they are given
+ */
+export async function playToTheFinal(league: SeasonSyncLeague, finalScores?: [three: number, one: number]) {
+    playQuarterfinals(league);
+    await league.run(endOf(QUARTERFINALS) + 7 * HOUR);
+    league.setPairings(SEMIFINALS, [[5, 1], [3, 2]]);
+    league.setScores(SEMIFINALS, [[5, 1, 380, 420.75], [3, 2, 333.3, 333.2]]);
+    await league.run(endOf(SEMIFINALS) + 7 * HOUR);
+    league.setPairings(FINAL, [[3, 1]]);
+    if (finalScores) league.setScores(FINAL, [[3, 1, ...finalScores]]);
 }
