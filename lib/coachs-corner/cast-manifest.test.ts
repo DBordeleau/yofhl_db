@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import manifest from '../../assets/coachs-corner/robots-v2/manifest.json';
 import media from './media.json';
-import { actionInWardrobeOf, actionsOf, allArt, artFor, CAST, CHARACTERS, resolveGesture, WARDROBES, wardrobesOf } from './cast';
+import { actionInWardrobeOf, actionsOf, allArt, artFor, CAST, CHARACTERS, lapelFor, resolveGesture, WARDROBES, wardrobesOf } from './cast';
 
 // ADR 0002: the art manifest is a catalog runtime code never reads, so cast and the manifest
 // must be kept in agreement by this test instead.
@@ -77,3 +77,12 @@ for (const variant of variants) {
         assert.equal(resolveGesture('don', `${variant}-missing`), null);
     });
 }
+
+test('open-mouth poses use the same lapel spot as their closed pose (including HeroStudio point-talk)', () => {
+    for (const who of CHARACTERS) for (const wardrobe of wardrobesOf(who)) for (const action of actionsOf(who)) {
+        const closed = artFor(who, action, { wardrobe: wardrobe.id, mouth: 'closed' });
+        const open = artFor(who, action, { wardrobe: wardrobe.id, mouth: 'open' });
+        assert.deepEqual(lapelFor(who, open), lapelFor(who, closed), `${who}/${wardrobe.id}/${action}`);
+    }
+    assert.deepEqual(lapelFor('don', artFor('don', 'point', { wardrobe: 'remembrance-2026', mouth: 'open' })), [777, 665, 0.85]);
+});
