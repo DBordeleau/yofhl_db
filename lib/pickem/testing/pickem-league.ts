@@ -1,6 +1,7 @@
 // A league to exercise Pick'em through its operations: a disposable league for the database, the live season on
 // its in-memory source, and the owner session on its in-memory ports. Tests arrange the live season by changing
 // `live` (weeks, schedule, scores) and pass the current time to each operation.
+import assert from 'node:assert/strict';
 import type { TestContext } from 'node:test';
 import { createMemoryLiveSeason, type MemoryState, type SourceCore, type SourceWeek } from '@/lib/fantrax/memory-live-season';
 import { createMemoryIdentity, createMemoryRequest, createMemoryStorage } from '@/lib/owner/memory-ports';
@@ -8,6 +9,8 @@ import { disposableLeague } from '@/lib/testing/disposable-league';
 import type { PickemLaunch } from '../model';
 
 export const DAY = 86400 * 1000;
+/** the current time, as each operation is passed it */
+export const now = () => Date.now();
 export const SEASON = 2027;
 const iso = (time: number) => new Date(time).toISOString();
 
@@ -120,4 +123,56 @@ export async function pickemLeague(t: TestContext, options: { launch?: PickemLau
     /** Fantrax moves on to season `seasonYear`, its weeks placed as `weeks`; the season before is no longer there */
     const moveToSeason = (seasonYear: number, weeks: SourceWeek[]) => { Object.assign(live, liveSeasonState(weeks, seasonYear)); };
     return { league, live, pickem, act, asOwner, signInAs, signOut, startOf, weekOf, playWeek, setScores, moveToSeason };
+}
+
+export type PickemLeague = Awaited<ReturnType<typeof pickemLeague>>;
+
+/** A short season: nine weeks, week `nextWeek` starting tomorrow, the last three playoff rounds */
+export const shortSeason = (nextWeek: number) => liveSeasonState(weeksAroundNow(nextWeek, 9));
+
+/** Fantrax's scores for a played week: 1 beats 2, 3 beats 4, 6 beats 5, 8 beats 7, 10 beats 9 */
+export const SCORES: [number, number, number, number][] = [[1, 2, 9, 1], [3, 4, 9, 1], [5, 6, 1, 9], [7, 8, 1, 9], [9, 10, 1, 9]];
+
+/** each owner's Pick'em picks on week `week` of `seasonYear`, saved now: [owner N, matchup, picked] */
+export async function savePicks({ act, signInAs, signOut }: PickemLeague, week: number, picks: [number, [number, number], number][], seasonYear = SEASON) {
+    for (const [owner, matchup, picked] of picks) {
+        await signInAs(`owner-${owner}`);
+        assert.deepEqual(await act(p => p.savePickemPick({ now: now(), seasonYear, week, matchup, picked })), { ok: true });
+    }
+    await signOut();
+}
+
+/** week `week` of `seasonYear` read at `time` for `asker`; with no season the current one, with no week the next to lock */
+export async function weekAt(league: PickemLeague, time: number, seasonYear: number | undefined, week?: number | 'last-locked', asker: 'nobody' | 'session' = 'nobody') {
+    const read = await league.act(p => p.readWeek({ now: time, seasonYear, week, asker }));
+    assert.ok(read.status === 'week', `week ${week ?? 'next'} of ${seasonYear ?? 'the current season'} reads`);
+    return read;
+}
+
+/** week `week` of this season, read at `time` for `asker` */
+export const readAt = async (league: PickemLeague, time: number, week: number, asker: 'nobody' | 'session' = 'nobody') =>
+    (await weekAt(league, time, SEASON, week, asker)).week;
+
+/** the Pick'em leaderboard of `seasonYear` read at `time`, or the current season's with no season */
+export async function leaderboardAt(league: PickemLeague, time = now(), seasonYear?: number) {
+    const read = await league.act(p => p.readPickemLeaderboard({ now: time, seasonYear }));
+    assert.ok(read.status === 'leaderboard', `the ${seasonYear ?? 'current'} leaderboard reads`);
+    return read;
+}
+
+type PickemRecord = { rank: number; franchise: { id: number }; correct: number; wrong: number; percentage?: number | null };
+/** Pick'em records as [rank, franchise, correct, wrong], each with its percentage last when `withPercentage` */
+export const records = (entries: PickemRecord[], { withPercentage = false } = {}) => entries.map(entry => withPercentage
+    ? [entry.rank, entry.franchise.id, entry.correct, entry.wrong, entry.percentage]
+    : [entry.rank, entry.franchise.id, entry.correct, entry.wrong]);
+
+/** the Pick'em leaderboard's records, each with its percentage last, read as `leaderboardAt` reads them */
+export const recordsAt = async (league: PickemLeague, time = now(), seasonYear?: number) =>
+    records((await leaderboardAt(league, time, seasonYear)).leaderboard.entries, { withPercentage: true });
+
+/** settle at `time`, run as the cron route would, with the app queries it made and the tags it expired */
+export async function settleAt(league: PickemLeague, time = now()) {
+    const before = league.league.queries();
+    const { result, revalidatedTags } = await league.league.runAsRoute('/api/cron/fantrax', () => league.pickem.settle({ now: time }));
+    return { ...result, queries: league.league.queries() - before, revalidatedTags };
 }

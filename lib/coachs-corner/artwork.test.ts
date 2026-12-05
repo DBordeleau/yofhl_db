@@ -3,7 +3,7 @@ import test from 'node:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { HostArtwork } from '../../components/coachs-corner/artwork';
-import { allArt, artFor, CAST, CHARACTERS } from './cast';
+import { actionsOf, allArt, artFor, CAST, CHARACTERS, wardrobesOf, type CharacterId } from './cast';
 import { artUrl } from './media';
 
 test('mouth animation keeps the same body visible and confines changes to the face', () => {
@@ -38,5 +38,23 @@ test('single-pose expressions still show the complete original gesture', () => {
             assert.ok(active[0].includes(`src="${artUrl(artFor(who, gesture, { mouth: open ? 'open' : 'closed' }), true)}"`));
             assert.doesNotMatch(active[0], /clip-path:|data-mouth/);
         }
+    }
+});
+
+const poppy = (who: CharacterId, gesture: string) => renderToStaticMarkup(createElement(HostArtwork, { who, gesture, open: false, art: allArt(who), lapel: 'poppy' }))
+    .match(/<svg[^>]*data-lapel[^>]*>\s*<g style="([^"]*)"/)![1];
+
+test('the poppy sits on each pose’s lapel and hides behind Don’s mic hand', () => {
+    assert.equal(poppy('don', 'rest'), 'transform:translate(840px, 665px) scale(0.85);opacity:1');
+    assert.equal(poppy('don', 'point'), 'transform:translate(777px, 665px) scale(0.85);opacity:1');
+    assert.equal(poppy('don', 'lean'), 'transform:translate(853px, 646px) scale(1);opacity:1');
+    assert.match(poppy('don', 'mic'), /opacity:0/);
+    assert.equal(poppy('ron', 'rest'), 'transform:translate(821px, 708px) scale(0.85);opacity:1');
+    assert.equal(poppy('ron', 'down'), poppy('ron', 'rest'));
+});
+
+test('every wardrobe places the poppy exactly where the normal wardrobe does', () => {
+    for (const who of CHARACTERS) for (const wardrobe of wardrobesOf(who)) for (const action of actionsOf(who)) {
+        assert.equal(poppy(who, wardrobe.prefix + action), poppy(who, action), `${who}/${wardrobe.id}/${action}`);
     }
 });

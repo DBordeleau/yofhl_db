@@ -1,9 +1,7 @@
 // Picking any future week: the week switcher, privacy of weeks ahead, and Pick'em picks across schedule changes.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { liveSeasonState, pickemLeague, scheduleOf, SEASON } from './testing/pickem-league';
-
-const now = () => Date.now();
+import { liveSeasonState, now, pickemLeague, scheduleOf, SEASON } from './testing/pickem-league';
 
 test('the switcher lists every regular-season week from the start week on, with the next week to lock selected', async t => {
     const { act } = await pickemLeague(t, { launch: { seasonYear: SEASON, week: 3 } });

@@ -1,34 +1,9 @@
 import assert from 'node:assert/strict';
-import test, { type TestContext } from 'node:test';
-import { daysOf, endOf, SEASON, seasonSyncLeague } from './testing/season-sync-league';
+import test from 'node:test';
+import {
+    DAY, daysOf, endOf, FINAL, HOUR, PLAYOFF_DAYS, playoffLeague, playToTheFinal, QUARTERFINALS, SEASON, SEMIFINALS, type SeasonSyncLeague as League,
+} from './testing/season-sync-league';
 import { catalogueAward } from '@/lib/awards';
-
-const HOUR = 3600_000;
-const DAY = 24 * HOUR;
-const QUARTERFINALS = 22;
-const SEMIFINALS = 23;
-const FINAL = 24;
-/** every roster period of the playoffs */
-const PLAYOFF_DAYS = [...daysOf(QUARTERFINALS), ...daysOf(SEMIFINALS), ...daysOf(FINAL)];
-
-/** an eight-team league: fxN is franchise N, ranked N, so seeds 1 and 2 have the Quarterfinals' byes */
-const playoffLeague = (t: TestContext) => seasonSyncLeague(t, { teams: 8 });
-type League = Awaited<ReturnType<typeof playoffLeague>>;
-
-/**
- * The Quarterfinals (5 beats 4, 3 beats 6; 1 and 2 have byes) and Semifinals (1 beats 5, 3 beats 2), each synced
- * the morning after, then Fantrax's Final, 3 v 1, scored `[3's score, 1's score]`.
- */
-async function playToTheFinal(league: League, [three, one]: [number, number]) {
-    league.setPairings(QUARTERFINALS, [[null, 1], [5, 4], [null, 2], [6, 3]]);
-    league.setScores(QUARTERFINALS, [[5, 4, 410.5, 398.25], [6, 3, 350, 402.1]]);
-    await league.run(endOf(QUARTERFINALS) + 7 * HOUR);
-    league.setPairings(SEMIFINALS, [[5, 1], [3, 2]]);
-    league.setScores(SEMIFINALS, [[5, 1, 380, 420.75], [3, 2, 333.3, 333.2]]);
-    await league.run(endOf(SEMIFINALS) + 7 * HOUR);
-    league.setPairings(FINAL, [[3, 1]]);
-    league.setScores(FINAL, [[3, 1, three, one]]);
-}
 
 /** the season page's championship roster: [player ID, name] in the page's order (FPts, then name) */
 async function rings(league: League) {

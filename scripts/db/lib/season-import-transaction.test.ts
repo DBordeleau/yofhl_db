@@ -1,59 +1,15 @@
 import assert from 'node:assert/strict';
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import os from 'node:os';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import test, { type TestContext } from 'node:test';
 import { eq } from 'drizzle-orm';
-import { drizzle } from 'drizzle-orm/pglite';
 import * as schema from '@/db/schema';
-import { disposableLeague } from '@/lib/testing/disposable-league';
-import type { Db } from './connect';
-import type { DraftFactsLoader } from './draft-development';
-import { readGamesPlayedHistory } from './games-played';
-import { loadLeagueConfig, type LeagueConfig } from './league-config';
-import { importSeasons, readLegacySeeds, type SeasonImportInput } from './season-import';
+import type { LeagueConfig } from './league-config';
+import { dataCopy, fixtureConfig, fixtureLegacy, noSeasonCsvs, seasonImportLeague } from './testing/season-import-league';
 
 // The season import is all or nothing: it validates everything first, then writes in one transaction.
 // Each test runs the module's one call against the invented league in season-import-fixture/, changing a
 // copy of its data folder or a loaded copy of its configuration.
-
-const FIXTURE = path.join('scripts', 'db', 'lib', 'season-import-fixture');
-
-const draftFacts: DraftFactsLoader = async (pick) => ({ nhlId: 9000 + pick.overall, birthDate: '2004-06-01', draftedOn: pick.draftedOn, priorNhlGames: null });
-const fixtureConfig = () => loadLeagueConfig(path.join(FIXTURE, 'league.yml'));
-const fixtureLegacy = () => readLegacySeeds(path.join(FIXTURE, 'legacy-awards.json'), path.join(FIXTURE, 'legacy-championship-rosters.json'));
-
-async function emptyLeague(t: TestContext) {
-    const league = await disposableLeague(t);
-    const db = drizzle(league.client, { schema });
-    const run = (input: Partial<Omit<SeasonImportInput, 'db'>> = {}) =>
-        importSeasons({ db: db as unknown as Db, config: fixtureConfig(), dataDir: path.join(FIXTURE, 'data'), seasons: [], legacy: fixtureLegacy(), gamesPlayed: readGamesPlayedHistory(path.join(FIXTURE, 'games-played.json')), loadDraftFacts: draftFacts, ...input });
-
-    // every row of every table and materialized view in the league schema, to compare before and after
-    const everyRow = async () => {
-        const { rows: relations } = await league.client.query<{ name: string }>(
-            `select c.relname as name from pg_class c join pg_namespace n on n.oid = c.relnamespace
-             where n.nspname = 'league' and c.relkind in ('r', 'm') order by c.relname`,
-        );
-        const contents: Record<string, string[]> = {};
-        for (const { name } of relations) {
-            const { rows } = await league.client.query(`select * from league."${name}"`);
-            contents[name] = rows.map((row) => JSON.stringify(row)).sort();
-        }
-        return contents;
-    };
-
-    return { db, run, everyRow };
-}
-
-// a copy of the fixture's data folder for the test to change
-function dataCopy(t: TestContext, change: (dir: string) => void) {
-    const dir = mkdtempSync(path.join(os.tmpdir(), 'season-import-'));
-    t.after(() => rmSync(dir, { recursive: true, force: true }));
-    cpSync(path.join(FIXTURE, 'data'), dir, { recursive: true });
-    change(dir);
-    return dir;
-}
 
 const playerStats = (dir: string) => path.join(dir, '2025-2026 Player Stats.csv');
 
@@ -66,7 +22,7 @@ function changedLeague(): LeagueConfig {
 }
 
 test('validation: a ring or award player missing from the player export is reported and nothing is written', async (t) => {
-    const { run, everyRow } = await emptyLeague(t);
+    const { run, everyRow } = await seasonImportLeague(t);
     assert.equal((await run()).ok, true);
     const before = await everyRow();
 
@@ -90,7 +46,7 @@ test('validation: a ring or award player missing from the player export is repor
 });
 
 test('validation: an unknown team, a missing file or an unmatched score override writes nothing', async (t) => {
-    const { run, everyRow } = await emptyLeague(t);
+    const { run, everyRow } = await seasonImportLeague(t);
     assert.equal((await run()).ok, true);
     const before = await everyRow();
 
@@ -117,7 +73,7 @@ test('validation: an unknown team, a missing file or an unmatched score override
 });
 
 test('validation: a player ID Fantrax did not wrap in asterisks stops the import, naming the file and row, and nothing is written', async (t) => {
-    const { run, everyRow } = await emptyLeague(t);
+    const { run, everyRow } = await seasonImportLeague(t);
     assert.equal((await run()).ok, true);
     const before = await everyRow();
 
@@ -145,11 +101,9 @@ test('validation: a player ID Fantrax did not wrap in asterisks stops the import
 });
 
 test('validation: a data folder with no season CSVs and no Fantrax block to open is reported and nothing is written', async (t) => {
-    const { run, everyRow } = await emptyLeague(t);
+    const { run, everyRow } = await seasonImportLeague(t);
     const before = await everyRow();
-    const empty = dataCopy(t, (dir) => {
-        for (const file of ['Player Stats', 'Team Stats', 'Playoffs']) rmSync(path.join(dir, `2025-2026 ${file}.csv`));
-    });
+    const empty = noSeasonCsvs(t);
     // with its Fantrax block the season would be opened instead (season-import-open.test.ts)
     const noFantrax = fixtureConfig();
     delete noFantrax.seasons[2026].fantrax;
@@ -159,7 +113,7 @@ test('validation: a data folder with no season CSVs and no Fantrax block to open
 });
 
 test('validation: legacy awards outside the award catalogue\'s stored awards are reported and nothing is written', async (t) => {
-    const { run, everyRow } = await emptyLeague(t);
+    const { run, everyRow } = await seasonImportLeague(t);
     const before = await everyRow();
     const legacy = fixtureLegacy();
     legacy.awards.push(
@@ -175,7 +129,7 @@ test('validation: legacy awards outside the award catalogue\'s stored awards are
 });
 
 test('keep set: a zero-point free agent on a ring or award list is kept and one on neither is dropped', async (t) => {
-    const { db, run } = await emptyLeague(t);
+    const { db, run } = await seasonImportLeague(t);
     // Leo Lark is on the legacy ring list; Max Moss is added to the legacy awards here; Kyle Knox scored
     const legacy = fixtureLegacy();
     legacy.awards.push({ season: 2026, award: 'Wayne Gretzky Award', playerId: '0fx0d', player: 'Max Moss', team: 'Ashgrove Anglers' });
@@ -185,7 +139,7 @@ test('keep set: a zero-point free agent on a ring or award list is kept and one 
     assert.equal((await run()).ok, true);
     assert.deepEqual(await freeAgents(), ['0fx0b', '0fx0c']);
 
-    const { db: other, run: runOther } = await emptyLeague(t);
+    const { db: other, run: runOther } = await seasonImportLeague(t);
     assert.equal((await runOther({ legacy })).ok, true);
     assert.deepEqual(
         (await other.select().from(schema.playerSeasons)).filter((p) => p.teamSeasonId === null).map((p) => p.playerId).sort(),
@@ -194,7 +148,7 @@ test('keep set: a zero-point free agent on a ring or award list is kept and one 
 });
 
 test('re-import: team-season ids and curated rosters and awards survive, and legacy seeds fill only an empty season', async (t) => {
-    const { db, run } = await emptyLeague(t);
+    const { db, run } = await seasonImportLeague(t);
     assert.equal((await run()).ok, true);
     const ids = async () => (await db.select().from(schema.teamSeasons)).map((ts) => [ts.franchiseId, ts.id]).sort((a, b) => a[0] - b[0]);
     const teamSeasonIds = await ids();
@@ -222,7 +176,7 @@ test('re-import: team-season ids and curated rosters and awards survive, and leg
 });
 
 test('rollback: a failure during legacy seeding, after the seasons are written, leaves every table as it was', async (t) => {
-    const { run, everyRow } = await emptyLeague(t);
+    const { run, everyRow } = await seasonImportLeague(t);
     // a first import with no legacy awards, so the next one seeds awards into 2025–26
     assert.equal((await run({ legacy: { ...fixtureLegacy(), awards: [] } })).ok, true);
     const before = await everyRow();

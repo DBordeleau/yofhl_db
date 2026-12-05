@@ -8,8 +8,7 @@ import { generateAssets } from '../../scripts/coachs-corner/assets.mjs';
 import manifest from './media.json';
 import { artUrl, mediaUrl, THEME_URL } from './media';
 import { CHARACTERS } from './cast';
-import { compile } from './timeline';
-import { parseScript } from './script';
+import { episodeFrom } from './episode';
 import { PILOT_SCRIPT } from './pilot';
 import sharp from 'sharp';
 
@@ -25,7 +24,7 @@ test('every versioned asset matches its hash and source, including all pilot pos
         assert.ok(url.includes(`.${createHash('sha256').update(bytes).digest('hex').slice(0, 16)}.`));
     }
     assert.ok(Object.keys(manifest).every(source => !source.endsWith('.webp')), 'only AVIF artwork ships');
-    const { art } = compile(parseScript(PILOT_SCRIPT));
+    const { art } = episodeFrom(PILOT_SCRIPT).timeline;
     for (const pose of CHARACTERS.flatMap(who => art[who])) {
         assert.match(artUrl(pose), /\/media\/.+\.avif$/);
         assert.match(artUrl(pose, true), /\/media\/.+-640\..+\.avif$/);

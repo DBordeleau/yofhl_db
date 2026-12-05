@@ -1,12 +1,44 @@
-// A fake Fantrax for tests of the production live season (a disposable league's `fetch`): a two-team league for
-// 2027, mapped to two franchises by SEED. Also the season sync's production goalie read over a page a test gives.
-import { createFantraxClient } from '../fantrax-client';
+// Fakes of Fantrax for tests. The recorded responses (lib/fantrax/fixtures) and a fetcher that serves them, for the
+// Fantrax client's tests and the ranged stats tests. A fake Fantrax for tests of the production live season (a
+// disposable league's `fetch`): a two-team league for 2027, mapped to two franchises by SEED. Also the season sync's
+// production goalie read over a page a test gives.
+import { readFileSync } from 'node:fs';
+import { createFantraxClient, type Fetcher } from '../fantrax-client';
 
 export const LEAGUE = 'league27';
 
+/** a recorded Fantrax response (lib/fantrax/fixtures/`name`.json), as parsed JSON */
+export const recorded = (name: string) => JSON.parse(readFileSync(new URL(`../fixtures/${name}.json`, import.meta.url), 'utf8'));
+
+/**
+ * A request to Fantrax as the served fetcher reads it: the endpoint (`getLeagueInfo`, or `req` for the website API),
+ * the URL's query, and the website API's one message, its method and data.
+ */
+export interface FantraxRequest {
+    endpoint: string;
+    query: URLSearchParams;
+    method?: string;
+    data?: Record<string, unknown>;
+    init?: RequestInit;
+}
+
+/**
+ * Fantrax answering each request with the body `answer` gives for it, a recorded response or an edit of one. A
+ * `Response` the answer gives is served as it is.
+ */
+export const serving = (answer: (request: FantraxRequest) => unknown): Fetcher => async (input, init) => {
+    const url = new URL(input);
+    const message = typeof init?.body === 'string' ? JSON.parse(init.body).msgs?.[0] : undefined;
+    const body = answer({ endpoint: url.pathname.split('/').pop()!, query: url.searchParams, method: message?.method, data: message?.data, init });
+    return body instanceof Response ? body : Response.json(body);
+};
+
+/** the Fantrax client, with Fantrax answering every request with `page` */
+export const servingPage = (page: unknown) => createFantraxClient(serving(() => page));
+
 /** the season sync's production goalie read (the Fantrax client's goalie table), with Fantrax answering every request with `page` */
 export const goalieTableServing = (page: unknown) => (leagueId: string, seasonYear: number) =>
-    createFantraxClient(async () => Response.json(page)).goalieTable(leagueId, seasonYear);
+    servingPage(page).goalieTable(leagueId, seasonYear);
 
 /** the two franchises and the Fantrax team mapping of FAKE_FANTRAX's league */
 export const SEED = `
