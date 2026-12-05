@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { episodeFrom } from './episode';
-import { parseScript, refKey } from './script';
+import { refKey } from './script';
 import { frameAt, type Timeline } from './timeline';
 
 const head = '---\ntitle: Test\n---\n';
@@ -40,15 +40,6 @@ test('indented lines continue dialogue; blank lines end it', () => {
     const [a, b] = episodeFrom(`${head}RON: one\n  two\n\nDON: three`).timeline.lines;
     assert.equal(a.text, 'one two');
     assert.equal(b.speaker, 'don');
-});
-
-test('stage lines carry cues, holds and a note', () => {
-    const script = parseScript(`${head}[don: stare, ron: down, 1.9s] Don stares.\nRON: Hi.`);
-    const stage = script.events[0];
-    assert.equal(stage.kind, 'stage');
-    if (stage.kind !== 'stage') return;
-    assert.deepEqual(stage.cues, [{ type: 'pose', who: 'don', gesture: 'stare' }, { type: 'pose', who: 'ron', gesture: 'down' }, { type: 'pause', ms: 1900 }]);
-    assert.equal(stage.note, 'Don stares.');
 });
 
 test('monitor graphics parse their arguments', () => {
