@@ -150,7 +150,7 @@ export async function weekAt(league: PickemLeague, time: number, seasonYear: num
 }
 
 /** week `week` of this season, read at `time` for `asker` */
-export const readAt = async (league: PickemLeague, week: number, time = now(), asker: 'nobody' | 'session' = 'nobody') =>
+export const readAt = async (league: PickemLeague, time: number, week: number, asker: 'nobody' | 'session' = 'nobody') =>
     (await weekAt(league, time, SEASON, week, asker)).week;
 
 /** the Pick'em leaderboard of `seasonYear` read at `time`, or the current season's with no season */
@@ -162,9 +162,13 @@ export async function leaderboardAt(league: PickemLeague, time = now(), seasonYe
 
 type PickemRecord = { rank: number; franchise: { id: number }; correct: number; wrong: number; percentage?: number | null };
 /** Pick'em records as [rank, franchise, correct, wrong], each with its percentage last when `withPercentage` */
-export const records = (entries: PickemRecord[], withPercentage = false) => entries.map(entry => withPercentage
+export const records = (entries: PickemRecord[], { withPercentage = false } = {}) => entries.map(entry => withPercentage
     ? [entry.rank, entry.franchise.id, entry.correct, entry.wrong, entry.percentage]
     : [entry.rank, entry.franchise.id, entry.correct, entry.wrong]);
+
+/** the Pick'em leaderboard's records, each with its percentage last, read as `leaderboardAt` reads them */
+export const recordsAt = async (league: PickemLeague, time = now(), seasonYear?: number) =>
+    records((await leaderboardAt(league, time, seasonYear)).leaderboard.entries, { withPercentage: true });
 
 /** settle at `time`, run as the cron route would, with the app queries it made and the tags it expired */
 export async function settleAt(league: PickemLeague, time = now()) {

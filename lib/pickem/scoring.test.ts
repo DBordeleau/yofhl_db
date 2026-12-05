@@ -2,7 +2,7 @@
 // ranks the season's entries by their records.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DAY, leaderboardAt, now, pickemLeague, readAt, records, savePicks, SEASON, settleAt } from './testing/pickem-league';
+import { DAY, leaderboardAt, now, pickemLeague, readAt, records, recordsAt, savePicks, SEASON, settleAt } from './testing/pickem-league';
 
 // Weeks before 6 are not part of these seasons' Pick'em, so only the week a test plays is scored.
 const launch = { seasonYear: SEASON, week: 6 };
@@ -32,7 +32,7 @@ test('the Pick\'em leaderboard ranks entries by correct picks, then fewer wrong,
 
     const { seasonYear, entries } = (await leaderboardAt(league, now(), SEASON)).leaderboard;
     assert.equal(seasonYear, SEASON);
-    assert.deepEqual(records(entries, true), [
+    assert.deepEqual(records(entries, { withPercentage: true }), [
         [1, 1, 3, 0, 1],
         [2, 3, 2, 0, 1],
         [2, 5, 2, 0, 1],
@@ -52,16 +52,16 @@ test('a locked week that is not yet final contributes nothing; a final week foll
     league.weekOf(6).startDate = new Date(now() - DAY).toISOString();
     league.setScores(6, SCORES);
 
-    assert.deepEqual(records((await leaderboardAt(league, now(), SEASON)).leaderboard.entries, true), [[1, 1, 0, 0, null], [1, 2, 0, 0, null]]);
+    assert.deepEqual(await recordsAt(league, now(), SEASON), [[1, 1, 0, 0, null], [1, 2, 0, 0, null]]);
     await league.signInAs('owner-1');
-    const locked = await readAt(league, 6, now(), 'session');
+    const locked = await readAt(league, now(), 6, 'session');
     assert.deepEqual(results(locked), [null, null, null, null, null], 'no results before the week is final');
     assert.deepEqual(scores(locked), SCORED, 'the scores as they stand while the week is played');
     assert.deepEqual(yourPicks(locked), [{ matchup: [1, 2], picked: 1 }, { matchup: [3, 4], picked: 3 }, { matchup: [5, 6], picked: 5 }]);
 
     league.playWeek(6, 1);
-    assert.deepEqual(records((await leaderboardAt(league, now(), SEASON)).leaderboard.entries, true), [[1, 1, 1, 1, 0.5], [2, 2, 0, 1, 0]], 'a tie and an unpicked matchup are neither');
-    const final = await readAt(league, 6, now(), 'session');
+    assert.deepEqual(await recordsAt(league, now(), SEASON), [[1, 1, 1, 1, 0.5], [2, 2, 0, 1, 0]], 'a tie and an unpicked matchup are neither');
+    const final = await readAt(league, now(), 6, 'session');
     assert.deepEqual(results(final), ['away', 'tie', 'home', 'home', 'tie']);
     assert.deepEqual(yourPicks(final), [
         { matchup: [1, 2], picked: 1, outcome: 'correct' },
@@ -71,8 +71,8 @@ test('a locked week that is not yet final contributes nothing; a final week foll
 
     // A stat correction inside the window turns 1 v 2 around, with Fantrax now listing the pair the other way round.
     league.setScores(6, [[2, 1, 10, 5], ...SCORES.slice(1)]);
-    assert.deepEqual(records((await leaderboardAt(league, now(), SEASON)).leaderboard.entries, true), [[1, 2, 1, 0, 1], [2, 1, 0, 2, 0]]);
-    const corrected = await readAt(league, 6);
+    assert.deepEqual(await recordsAt(league, now(), SEASON), [[1, 2, 1, 0, 1], [2, 1, 0, 2, 0]]);
+    const corrected = await readAt(league, now(), 6);
     assert.deepEqual(results(corrected), ['home', 'tie', 'home', 'home', 'tie']);
     assert.deepEqual(scores(corrected), [[5, 10], ...SCORED.slice(1)], 'scores follow the correction, in the pairing\'s own order');
 });
@@ -84,7 +84,7 @@ test('a locked week still being played shows its breakdown without scores while 
     league.setScores(6, SCORES);
     league.live.down.add('scores');
 
-    const locked = await readAt(league, 6);
+    const locked = await readAt(league, now(), 6);
     assert.deepEqual(scores(locked), [null, null, null, null, null]);
     assert.deepEqual(locked.breakdown![0].away.map(entry => entry.franchise.id), [1]);
 });
@@ -105,19 +105,19 @@ test('settle freezes a final week once its correction window closes, and later c
     // Fantrax corrects every score afterwards; the frozen week keeps its results, tie included.
     league.setScores(6, [[1, 2, 5, 10], [3, 4, 9, 1], [5, 6, 7, 1], [7, 8, 9, 3], [9, 10, 1, 4]]);
     assert.deepEqual(await settle(windowCloses + 2 * DAY), []);
-    assert.deepEqual(records((await leaderboardAt(league, now(), SEASON)).leaderboard.entries, true), [[1, 1, 1, 1, 0.5], [2, 2, 0, 1, 0]]);
-    const frozen = await readAt(league, 6);
+    assert.deepEqual(await recordsAt(league, now(), SEASON), [[1, 1, 1, 1, 0.5], [2, 2, 0, 1, 0]]);
+    const frozen = await readAt(league, now(), 6);
     assert.deepEqual(results(frozen), ['away', 'tie', 'home', 'home', 'tie']);
     assert.deepEqual(scores(frozen), SCORED, 'the scores froze with the results');
     // Frozen scores need nothing from the live season.
     league.live.down.add('scores');
-    assert.deepEqual(scores(await readAt(league, 6)), SCORED);
+    assert.deepEqual(scores(await readAt(league, now(), 6)), SCORED);
 });
 
 test('the Pick\'em leaderboard is empty before any pick locks, and absent while Pick\'em is switched off', async t => {
     const league = await pickemLeague(t, { launch });
     await savePicks(league, 6, [[1, [1, 2], 1]]);
-    assert.deepEqual(records((await leaderboardAt(league, now(), SEASON)).leaderboard.entries, true), []);
+    assert.deepEqual(await recordsAt(league, now(), SEASON), []);
     const off = await pickemLeague(t, { launch: null });
     assert.deepEqual(await off.act(p => p.readPickemLeaderboard({ now: now(), seasonYear: SEASON })), { status: 'no-season' });
 });
@@ -153,5 +153,5 @@ test('settle holds a week with a pairing Fantrax has no score for, and freezes i
     league.live.fantraxTeams = mapping;
     const frozen = await settleAt(league);
     assert.deepEqual([frozen.frozen, frozen.held], [week6, []]);
-    assert.deepEqual(records((await leaderboardAt(league, now(), SEASON)).leaderboard.entries, true), [[1, 1, 1, 0, 1], [2, 2, 0, 1, 0]]);
+    assert.deepEqual(await recordsAt(league, now(), SEASON), [[1, 1, 1, 0, 1], [2, 2, 0, 1, 0]]);
 });
