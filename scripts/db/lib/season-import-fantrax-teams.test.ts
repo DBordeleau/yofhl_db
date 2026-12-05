@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import * as schema from '@/db/schema';
-import { liveFantraxLeague, loadLeagueConfig } from './league-config';
+import { loadLeagueConfig } from './league-config';
 import { noSeasonCsvs, seasonImportLeague, withLiveSeason } from './testing/season-import-league';
 
 // Each season's Fantrax league and team IDs are kept in its fantrax block in league.yml, and every season
@@ -81,6 +81,7 @@ test("league.yml's own fantrax blocks map to its franchises", async (t) => {
     // 2025–26's block, for the award vote's rehearsal, maps every franchise that played it
     const played2026 = config.franchises.filter((franchise) => franchise.eras.some((era) => era.from <= 2026 && (era.to ?? Infinity) >= 2026)).map((franchise) => franchise.id);
     assert.deepEqual(rows.filter((row) => row[0] === 2026).map((row) => row[3] as number).sort((a, b) => a - b), played2026.sort((a, b) => a - b));
-    // and the live season is still the latest season with a block
-    assert.equal(liveFantraxLeague(config), 'rf5o9cu2mutybszr');
+    // and the live season, the latest season the import maps, is still the one in its Fantrax league
+    const latest = Math.max(...rows.map((row) => row[0] as number));
+    assert.deepEqual([...new Set(rows.filter((row) => row[0] === latest).map((row) => row[1]))], ['rf5o9cu2mutybszr']);
 });
