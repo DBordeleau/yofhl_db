@@ -1,37 +1,33 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { seasonDates } from '@/lib/award-vote/season-dates';
 import { createFantraxClient, directoryPlayer, readCore } from './fantrax-client';
+import { recorded, serving } from './testing/fake-fantrax';
 
-// Recorded Fantrax responses (lib/fantrax/fixtures), served by endpoint. `edit` changes one response for a test.
-const recorded = (name: string) => JSON.parse(readFileSync(new URL(`./fixtures/${name}.json`, import.meta.url), 'utf8'));
 // A recorded response body, as parsed JSON. Edits that reach into it name the part they change.
 type RecordedBody = Record<string, unknown>;
 type RecordedScores = { matchups: { away: { score: number | null }; home: { teamId: string } }[] };
+// Recorded Fantrax responses (lib/fantrax/fixtures), served by endpoint. `edit` changes one response for a test.
 function fantrax(edit: Record<string, (body: RecordedBody) => unknown> = {}) {
-    return createFantraxClient(async (input, init) => {
-        const url = new URL(input);
-        const endpoint = url.pathname.split('/').pop()!;
+    return createFantraxClient(serving(({ endpoint, query, method, data: request }) => {
         let body;
         if (endpoint === 'req') {
-            const { method, data: request } = JSON.parse(String(init?.body)).msgs[0];
             if (method === 'getStandings') {
                 body = (edit.getStandingsTable ?? (value => value))(recorded('getStandingsTable'));
             } else {
                 // The player stats table echoes the filter it was asked for.
                 body = recorded('getPlayerStats');
-                body.responses[0].data.displayedStatusOrTeam = request.statusOrTeamFilter;
+                body.responses[0].data.displayedStatusOrTeam = request!.statusOrTeamFilter;
                 body = (edit.getPlayerStats ?? (value => value))(body);
             }
         } else {
             // a past day's rosters are one recorded day (period 20), whichever day is asked for
-            const name = endpoint === 'getMatchupScores' ? `getMatchupScores-${url.searchParams.get('period')}`
-                : endpoint === 'getTeamRosters' && url.searchParams.has('period') ? 'getTeamRosters-20' : endpoint;
+            const name = endpoint === 'getMatchupScores' ? `getMatchupScores-${query.get('period')}`
+                : endpoint === 'getTeamRosters' && query.has('period') ? 'getTeamRosters-20' : endpoint;
             body = (edit[endpoint] ?? (value => value))(recorded(name));
         }
-        return Response.json(body);
-    });
+        return body;
+    }));
 }
 const LEAGUE = 'league27';
 // Between weeks 2 and 3: week 1 is past its correction window and week 3 hasn't started.
@@ -176,6 +172,188 @@ test('a capture is rejected unless its scores cover every scheduled matchup', as
     assert.equal(data.rosterStats.players['04ab9'].points, 30.5);
 });
 
+// Scoring leaders and roster stats: one page of Fantrax's website player stats table in the league's scoring, every
+// NHL player's or every rostered player's.
+const season = { code: 'SEASON_current_YEAR_TO_DATE', name: '2026-27 Reg Season - YTD', timeframeTypeCode: 'YEAR_TO_DATE' };
+const scoringTable = () => ({
+    displayedStatusOrTeam: 'ALL', displayedPosOrGroup: 'ALL', displayedSortType: 'SCORE', displayedSortReversed: false,
+    displayedView: 'STATS', displayedScoringCategoryType: '5',
+    displayedSeasonOrProjection: season, seasonOrProjections: [season],
+    paginatedResultSet: { pageNumber: 1, totalNumResults: 2 },
+    tableHeader: { cells: [{ key: 'status' }, { key: 'fptsPerGame' }, { key: 'fpts' }] },
+    statsTable: [
+        { scorer: { scorerId: 'skater', name: 'Scoring Skater', posShortNames: 'C,LW' }, cells: [{ content: 'Reapers', teamId: 'team-a' }, { content: '13.9' }, { content: '69.5' }] },
+        { scorer: { scorerId: 'goalie', name: 'Scoring Goalie', posShortNames: 'G' }, cells: [{ content: 'FA' }, { content: '6.4' }, { content: '32' }] },
+    ],
+});
+const rosterTable = () => ({
+    ...scoringTable(), displayedStatusOrTeam: 'ALL_TAKEN',
+    tableHeader: { cells: [{ key: 'fptsPerGame' }, { key: 'fpts' }] },
+    statsTable: [
+        { scorer: { scorerId: 'skater' }, cells: [{ content: '13.9' }, { content: '1,234.5' }] },
+        { scorer: { scorerId: 'goalie' }, cells: [{ content: '-2.5' }, { content: '-5' }] },
+    ],
+});
+const response = (data: unknown) => ({ responses: [{ data }] });
+/** the client, with Fantrax answering each player stats request with what `answer` gives for its data */
+const answering = (answer: (request: Record<string, unknown>, init?: RequestInit) => unknown) =>
+    createFantraxClient(serving(({ data, init }) => answer(data!, init)));
+
+test('a verified selector skips projection discovery for leaders and rosters', async () => {
+    const calls: Record<string, unknown>[] = [];
+    const client = answering(input => {
+        calls.push(input);
+        return response(input.statusOrTeamFilter === 'ALL_TAKEN' ? rosterTable() : scoringTable());
+    });
+    const code = await client.scoringSeason('league', 2027);
+    await client.scoringLeaders('league', 2027, code);
+    await client.rosterStats('league', 2027, code);
+    assert.equal(calls.length, 3);
+    assert.equal(calls[1].seasonOrProjection, season.code);
+    assert.equal(calls[2].seasonOrProjection, season.code);
+});
+
+test('a stale selector is recovered using verified current-season metadata', async () => {
+    let calls = 0;
+    const client = answering(input => {
+        calls++;
+        return response(input.seasonOrProjection === season.code ? scoringTable() : { ...scoringTable(), displayedSeasonOrProjection: { ...season, name: 'Projected - Season' } });
+    });
+    assert.equal((await client.scoringLeaders('league', 2027, 'obsolete')).players.length, 2);
+    assert.equal(calls, 2);
+});
+
+test('loads current league-scored skaters and goalies directly from Fantrax without archive imports', async () => {
+    const client = answering((request, init) => {
+        assert.equal(request.positionOrGroup, 'ALL');
+        assert.equal(request.sortType, 'SCORE');
+        assert.equal(request.maxResultsPerPage, '10');
+        assert.equal(init!.cache, 'no-store');
+        return response(scoringTable());
+    });
+    assert.deepEqual((await client.scoringLeaders('league', 2027, season.code)).players, [
+        { id: 'skater', name: 'Scoring Skater', position: 'C,LW', points: 69.5, perGame: 13.9, teamId: 'team-a', team: 'Reapers' },
+        { id: 'goalie', name: 'Scoring Goalie', position: 'G', points: 32, perGame: 6.4, teamId: null, team: 'FA' },
+    ]);
+});
+
+test('explicitly selects the current regular season when Fantrax defaults to projections', async () => {
+    const calls: Record<string, unknown>[] = [];
+    const client = answering(input => {
+        calls.push(input);
+        return response(calls.length === 1 ? { ...scoringTable(), displayedSeasonOrProjection: { ...season, name: 'Projected - Season' } } : scoringTable());
+    });
+    assert.equal(await client.scoringSeason('league', 2027), season.code);
+    assert.equal(calls[1].seasonOrProjection, season.code);
+});
+
+test('returns all ten leaders from a season with more players', async () => {
+    const data = scoringTable();
+    data.paginatedResultSet.totalNumResults = 100;
+    data.statsTable = Array.from({ length: 10 }, (_, index) => ({
+        scorer: { scorerId: `player-${index}`, name: `Player ${index}`, posShortNames: 'C' },
+        cells: [{ content: 'FA' }, { content: '10' }, { content: String(100 - index) }],
+    }));
+    const { players: leaders } = await answering(() => response(data)).scoringLeaders('league', 2027, season.code);
+    assert.equal(leaders.length, 10);
+    assert.equal(leaders[9].id, 'player-9');
+    assert.equal(leaders[9].points, 91);
+});
+
+test('handles reordered columns and excludes unplayed or non-positive totals', async () => {
+    const data = scoringTable();
+    data.tableHeader.cells.reverse();
+    data.statsTable.forEach(row => row.cells.reverse());
+    data.statsTable[0].cells[0].content = '1,234.5';
+    data.statsTable[1].cells[0].content = '—';
+    const client = answering(() => response(data));
+    assert.deepEqual((await client.scoringLeaders('league', 2027, season.code)).players.map(player => player.points), [1234.5]);
+    assert.equal((await client.scoringLeaders('league', 2027, season.code)).players[0].perGame, 13.9);
+    data.statsTable[0].cells[0].content = '0';
+    assert.deepEqual((await client.scoringLeaders('league', 2027, season.code)).players, []);
+});
+
+test('preserves zero and missing per-game averages and rejects invalid or absent averages', async () => {
+    const data = scoringTable();
+    const client = answering(() => response(data));
+    data.statsTable[0].cells[1].content = '0';
+    data.statsTable[1].cells[1].content = '—';
+    assert.deepEqual((await client.scoringLeaders('league', 2027, season.code)).players.map(player => player.perGame), [0, null]);
+    data.statsTable[0].cells[1].content = 'broken';
+    await assert.rejects(client.scoringLeaders('league', 2027, season.code), /Fantrax scoring stat is invalid/);
+    delete (data.statsTable[0].cells[1] as { content?: string }).content;
+    await assert.rejects(client.scoringLeaders('league', 2027, season.code), /Fantrax scoring stat is missing/);
+    data.tableHeader.cells[1].key = 'unexpected';
+    await assert.rejects(client.scoringLeaders('league', 2027, season.code), /Fantrax scoring columns are missing/);
+});
+
+test('rejects wrong seasons, sorting, incomplete tables, duplicate players, and invalid scores', async () => {
+    let data: unknown;
+    const client = answering(() => response(data));
+    const base = scoringTable();
+    for (data of [
+        { ...base, displayedSeasonOrProjection: { ...season, name: '2025-26 Reg Season - YTD' }, seasonOrProjections: [] },
+        { ...base, displayedSeasonOrProjection: { ...season, name: '2025-26 Reg Season - YTD' } },
+        { ...base, displayedSeasonOrProjection: { ...season, timeframeTypeCode: 'BY_PERIOD' } },
+        { ...base, displayedSeasonOrProjection: { ...season, code: 'PROJECTION_current_YEAR_TO_DATE' } },
+        { ...base, displayedScoringCategoryType: '1' },
+        { ...base, displayedSortType: 'FPTS_PER_GAME' },
+        { ...base, displayedSortReversed: true },
+        { ...base, statsTable: [] },
+        { ...base, statsTable: [], paginatedResultSet: { pageNumber: 1, totalNumResults: -1 } },
+        { ...base, tableHeader: { cells: [{ key: 'fpts' }] } },
+        { ...base, statsTable: [base.statsTable[0], base.statsTable[0]] },
+        { ...base, statsTable: [{ ...base.statsTable[0], cells: [{ content: 'FA' }, { content: '10' }, { content: 'broken' }] }, base.statsTable[1]] },
+    ]) await assert.rejects(client.scoringLeaders('league', 2027, season.code), /Fantrax/);
+});
+
+test('reports upstream failures instead of treating them as no scoring yet', async () => {
+    await assert.rejects(answering(() => new Response('', { status: 503 })).scoringLeaders('league', 2027, season.code), /503/);
+});
+
+test('loads roster totals and per-game stats by column key, including negative scores', async () => {
+    const client = answering(request => {
+        assert.equal(request.statusOrTeamFilter, 'ALL_TAKEN');
+        assert.equal(request.positionOrGroup, 'ALL');
+        assert.equal(request.maxResultsPerPage, '1000');
+        return response(rosterTable());
+    });
+    assert.deepEqual((await client.rosterStats('league', 2027, season.code)).players, {
+        skater: { points: 1234.5, perGame: 13.9 }, goalie: { points: -5, perGame: -2.5 },
+    });
+});
+
+test('preserves real zeros and distinguishes missing roster stats', async () => {
+    const data = rosterTable();
+    data.statsTable[0].cells = [{ content: '0' }, { content: '0' }];
+    data.statsTable[1].cells = [{ content: '—' }, { content: 'N/A' }];
+    assert.deepEqual((await answering(() => response(data)).rosterStats('league', 2027, season.code)).players, {
+        skater: { points: 0, perGame: 0 }, goalie: { points: null, perGame: null },
+    });
+});
+
+test('rejects wrong roster filters, seasons, incomplete pages, duplicates and invalid stats', async () => {
+    let data: unknown;
+    const client = answering(() => response(data));
+    const base = rosterTable();
+    for (data of [
+        { ...base, displayedStatusOrTeam: 'ALL' },
+        { ...base, displayedSeasonOrProjection: { ...season, name: '2025-26 Reg Season - YTD' }, seasonOrProjections: [] },
+        { ...base, tableHeader: { cells: [{ key: 'fpts' }] } },
+        { ...base, statsTable: [base.statsTable[0]] },
+        { ...base, paginatedResultSet: { pageNumber: 1, totalNumResults: 1001 }, statsTable: Array(1000).fill(base.statsTable[0]) },
+        { ...base, statsTable: [base.statsTable[0], base.statsTable[0]] },
+        { ...base, statsTable: [{ ...base.statsTable[0], cells: [{ content: 'broken' }, { content: '10' }] }, base.statsTable[1]] },
+        { ...base, statsTable: [{ ...base.statsTable[0], cells: [] }, base.statsTable[1]] },
+    ]) await assert.rejects(client.rosterStats('league', 2027, season.code), /Fantrax/);
+});
+
+test('keeps roster stats failures distinct from a league with no rostered players', async () => {
+    assert.deepEqual((await answering(() => response({ ...rosterTable(), statsTable: [], paginatedResultSet: { pageNumber: 1, totalNumResults: 0 } }))
+        .rosterStats('league', 2027, season.code)).players, {});
+    await assert.rejects(answering(() => new Response('', { status: 503 })).rosterStats('league', 2027, season.code), /503/);
+});
+
 // Fantrax's website standings table, the one the Team Stats CSV comes from (recorded from the live league on
 // 2026-11-14, after week 4).
 type RecordedTable = { responses: { data: { displayedSelections: Record<string, unknown>; tableList: { caption: string; rows: { cells: { content: string }[]; fixedCells: { content?: string; teamId?: string }[] }[] }[] } }[] };
@@ -214,7 +392,7 @@ type RecordedStats = { responses: { data: { displayedSortReversed: boolean; disp
 type TableEdits = { rows?: (rows: RecordedRow[]) => RecordedRow[]; page?: (body: RecordedStats, page: number) => unknown; taken?: (body: RecordedStats) => unknown };
 const LIVE = 'rf5o9cu2mutybszr';
 function playerTable(edit: TableEdits = {}) {
-    const requests: { statusOrTeamFilter: string; pageNumber: string }[] = [];
+    const requests: Record<string, unknown>[] = [];
     const first = recorded('getPlayerStats-first') as RecordedStats;
     const last = recorded('getPlayerStats-last') as RecordedStats;
     const total = first.responses[0].data.paginatedResultSet.totalNumResults;
@@ -223,18 +401,17 @@ function playerTable(edit: TableEdits = {}) {
     const filler = Array.from({ length: total - top.length - tail.length }, (_, index) =>
         ({ ...structuredClone(nobody), scorer: { ...nobody.scorer, scorerId: `zero${index}`, name: `Zero ${index}` } }));
     const rows = (edit.rows ?? (value => value))([...top, ...filler, ...tail]);
-    const client = createFantraxClient(async (_input, init) => {
-        const { data: request } = JSON.parse(String(init?.body)).msgs[0];
-        requests.push(request);
-        if (request.statusOrTeamFilter === 'ALL_TAKEN') return Response.json((edit.taken ?? (value => value))(recorded('getPlayerStats-taken')));
-        const page = Number(request.pageNumber);
-        const limit = Number(request.maxResultsPerPage);
+    const client = createFantraxClient(serving(({ data: request }) => {
+        requests.push(request!);
+        if (request!.statusOrTeamFilter === 'ALL_TAKEN') return (edit.taken ?? (value => value))(recorded('getPlayerStats-taken'));
+        const page = Number(request!.pageNumber);
+        const limit = Number(request!.maxResultsPerPage);
         const body = structuredClone(first);
         const data = body.responses[0].data;
         data.paginatedResultSet = { pageNumber: page, maxResultsPerPage: limit, totalNumResults: rows.length, totalNumPages: Math.ceil(rows.length / limit) };
         data.statsTable = rows.slice((page - 1) * limit, page * limit);
-        return Response.json((edit.page ?? (value => value))(body, page));
-    });
+        return (edit.page ?? (value => value))(body, page);
+    }));
     return { client, requests };
 }
 
@@ -308,18 +485,17 @@ const GOALIES: [string, string[]][] = [
     ['0efgh', ['0', '0', '0', '.000', '0']], // no games played yet
 ];
 function positionTable(group: string, columns: string[], rows: [string, string[]][], edit: PageEdit = body => body) {
-    const requests: Record<string, string>[] = [];
-    const client = createFantraxClient(async (_input, init) => {
-        const { data: request } = JSON.parse(String(init?.body)).msgs[0];
-        requests.push(request);
-        const page = Number(request.pageNumber);
-        return Response.json(edit({ responses: [{ data: positionPage(group, columns, rows, page, 2) }] }, page));
-    });
+    const requests: Record<string, unknown>[] = [];
+    const client = createFantraxClient(serving(({ data: request }) => {
+        requests.push(request!);
+        const page = Number(request!.pageNumber);
+        return edit({ responses: [{ data: positionPage(group, columns, rows, page, 2) }] }, page);
+    }));
     return { client, requests };
 }
 const skaterTable = (edit?: PageEdit) => positionTable('HOCKEY_SKATING', SKATER_COLUMNS, SKATERS, edit);
 const goalieTable = (edit?: PageEdit) => positionTable('HOCKEY_GOALIE', GOALIE_COLUMNS, GOALIES, edit);
-const pagesAsked = (requests: Record<string, string>[]) =>
+const pagesAsked = (requests: Record<string, unknown>[]) =>
     requests.map(request => [request.positionOrGroup, request.statusOrTeamFilter, request.pageNumber, request.seasonOrProjection]);
 
 test('the skater table gives every skater across its pages, with games played and skater categories for those who have played', async () => {
@@ -364,12 +540,57 @@ test('a skater table that is not the complete regular-season table of the season
         ...notTheTable('HOCKEY_GOALIE'),
         ['a missing category column', body => { body.responses[0].data.tableHeader.cells.pop(); return body; }, /Missing stat columns/],
         ['an invalid total', body => { body.responses[0].data.statsTable[0].cells[1].content = '1.5'; return body; }, /Invalid player category total/],
+        ['a played skater with no total', body => { body.responses[0].data.statsTable[0].cells[1].content = '-'; return body; }, /Incomplete categories for 02un4/],
+        ['another page', (body, page) => { body.responses[0].data.paginatedResultSet.pageNumber = page + 1; return body; }, /Unexpected Fantrax stats page/],
+        ['a player twice on one page', body => {
+            const [first, second] = body.responses[0].data.statsTable;
+            second.scorer.scorerId = first.scorer.scorerId;
+            return body;
+        }, /duplicate player in stats page/],
     ];
     for (const [what, edit, error] of invalid) await assert.rejects(skaterTable(edit).client.skaterTable(LIVE, 2027), error, what);
 });
 
 test('a goalie table that is not the complete regular-season table of the season asked for is rejected', async () => {
     for (const [what, edit, error] of notTheTable('HOCKEY_SKATING')) await assert.rejects(goalieTable(edit).client.goalieTable(LIVE, 2027), error, what);
+});
+
+// Saved pages of Fantrax's 2025–26 goalie and skater tables, each cut to two players: Andrei Vasilevskiy and Sebastian
+// Cossa, and Connor McDavid and Aleksander Barkov. Cossa and Barkov played no games. Games played is cell 8 of each.
+const PAST = 'gl4i2lrcmfblkbwq';
+const savedGoaliePage = () => recorded('getPlayerStats-goalie-table');
+const savedSkaterPage = () => recorded('getPlayerStats-skater-table');
+/** the client, with Fantrax answering every request with `page` */
+const servingPage = (page: unknown) => createFantraxClient(serving(() => page));
+
+test("a saved goalie table page gives each goalie's games played", async () => {
+    assert.deepEqual(await servingPage(savedGoaliePage()).goalieTable(PAST, 2026), [{ id: '02nom', gamesPlayed: 58 }, { id: '05o01', gamesPlayed: 0 }]);
+});
+
+test('a goalie row without a games played cell is rejected rather than read as none', async () => {
+    const cutShort = savedGoaliePage(); cutShort.responses[0].data.statsTable[1].cells = cutShort.responses[0].data.statsTable[1].cells.slice(0, 8);
+    const noContent = savedGoaliePage(); delete noContent.responses[0].data.statsTable[1].cells[8].content;
+    await assert.rejects(servingPage(cutShort).goalieTable(PAST, 2026), /^Error: Missing games played for 05o01, 2025-26 Reg Season - YTD$/);
+    await assert.rejects(servingPage(noContent).goalieTable(PAST, 2026), /^Error: Missing games played for 05o01, 2025-26 Reg Season - YTD$/);
+});
+
+test('an empty games played cell reads as no games played', async () => {
+    const empty = savedGoaliePage(); empty.responses[0].data.statsTable[0].cells[8].content = '';
+    assert.deepEqual(await servingPage(empty).goalieTable(PAST, 2026), [{ id: '02nom', gamesPlayed: 0 }, { id: '05o01', gamesPlayed: 0 }]);
+});
+
+test("a saved skater table page gives each skater's games played and skater categories", async () => {
+    assert.deepEqual(await servingPage(savedSkaterPage()).skaterTable(PAST, 2026), [
+        { id: '02un4', gamesPlayed: 82, categories: { goals: 48, assists: 90, shots: 306, hits: 40, blocks: 30 } },
+        { id: '02un7', gamesPlayed: 0, categories: null },
+    ]);
+    await assert.rejects(servingPage(savedSkaterPage()).skaterTable(PAST, 2027), /Unexpected Fantrax stats page for 2026-27/, "another season's page");
+});
+
+test('a skater row cut short before its games played cell is rejected rather than read as none', async () => {
+    const page = savedSkaterPage();
+    page.responses[0].data.statsTable[1].cells = page.responses[0].data.statsTable[1].cells.slice(0, 8);
+    await assert.rejects(servingPage(page).skaterTable(PAST, 2026), /^Error: Missing games played for 02un7, 2025-26 Reg Season - YTD$/);
 });
 
 test('directoryPlayer splits comma-separated positions and normalizes (N/A) NHL team sentinels', () => {
