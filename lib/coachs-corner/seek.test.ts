@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { compileAudioCues } from './audio-cues';
-import { parseScript } from './script';
-import { compile, frameAt, frameSignature, nextShownFrame, shownFrame } from './timeline';
+import { episodeFrom } from './episode';
+import { frameAt, frameSignature, nextShownFrame, shownFrame } from './timeline';
 import { createTransport } from './transport';
 
 // Don changes gesture on every line and the monitor cuts twice, so most seeks land on a new pose and a new graphic.
@@ -18,8 +17,8 @@ const SCRIPT = [
 ].join('\n');
 
 const setup = () => {
-    const tl = compile(parseScript(SCRIPT));
-    return { tl, transport: createTransport(tl, compileAudioCues(tl)) };
+    const { timeline: tl, audioCues } = episodeFrom(SCRIPT);
+    return { tl, transport: createTransport(tl, audioCues) };
 };
 
 test('a seek lands on the frame that playing to the same moment shows', () => {

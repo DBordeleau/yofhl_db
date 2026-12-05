@@ -1,15 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { compileAudioCues } from './audio-cues';
-import { parseScript } from './script';
-import { compile } from './timeline';
+import { episodeFrom } from './episode';
 import { createTransport } from './transport';
 
 const SCRIPT = '---\ntitle: Transport check\n---\nRON: The draft was Saturday, and we have the opening matchups to get through.\nDON (point): Yeah. Put the thing up. The other thing. With the kid.\nRON (deadpan): It is a keeper league.';
 
 const setup = () => {
-    const tl = compile(parseScript(SCRIPT));
-    return { tl, transport: createTransport(tl, compileAudioCues(tl)) };
+    const { timeline: tl, audioCues } = episodeFrom(SCRIPT);
+    return { tl, transport: createTransport(tl, audioCues) };
 };
 
 test('the intro runs at 1× at every speed', () => {
