@@ -1,49 +1,29 @@
 import assert from 'node:assert/strict';
-import path from 'node:path';
 import test, { type TestContext } from 'node:test';
-import { drizzle } from 'drizzle-orm/pglite';
 import * as schema from '@/db/schema';
-import { disposableLeague } from '@/lib/testing/disposable-league';
-import type { Db } from './connect';
-import type { DraftFactsLoader } from './draft-development';
-import { readGamesPlayedHistory, type GamesPlayedHistory } from './games-played';
-import { loadLeagueConfig } from './league-config';
-import { importSeasons, readLegacySeeds, type SeasonImportInput } from './season-import';
+import type { GamesPlayedHistory } from './games-played';
+import { fixtureGamesPlayed, seasonImportLeague } from './testing/season-import-league';
 
 // Games played (GLOSSARY.md) through the season import of the invented league in season-import-fixture/, whose
 // games-played.json covers 2025–26: Aaron Ashby (0fx01) scored 300 in 80 games played, Dan Dorsey (0fx04) 400 in
 // 49, and Leo Lark (0fx0c), on the championship roster, and Max Moss (0fx0d), both with no points and no roster
 // spot, played none. Here Max Moss played 6.
 
-const FIXTURE = path.join('scripts', 'db', 'lib', 'season-import-fixture');
-const draftFacts: DraftFactsLoader = async (pick) => ({ nhlId: 9000 + pick.overall, birthDate: '2004-06-01', draftedOn: pick.draftedOn, priorNhlGames: null });
 const fixtureHistory = (): GamesPlayedHistory => {
-    const history = readGamesPlayedHistory(path.join(FIXTURE, 'games-played.json'));
+    const history = fixtureGamesPlayed();
     return { ...history, coverage: [{ ...history.coverage[0], players: history.coverage[0].players + 1 }], players: [...history.players, { id: '0fx0d', year: 2026, gamesPlayed: 6 }] };
 };
 /** a history file that doesn't cover 2025–26, as the frozen file doesn't cover the season being played */
 const uncovered = (): GamesPlayedHistory => ({ ...fixtureHistory(), coverage: [], players: [] });
 
 async function fixtureLeague(t: TestContext) {
-    const league = await disposableLeague(t);
-    const db = drizzle(league.client, { schema });
-    const run = (input: Partial<Omit<SeasonImportInput, 'db'>> = {}) => importSeasons({
-        db: db as unknown as Db,
-        config: loadLeagueConfig(path.join(FIXTURE, 'league.yml')),
-        dataDir: path.join(FIXTURE, 'data'),
-        seasons: [],
-        legacy: readLegacySeeds(path.join(FIXTURE, 'legacy-awards.json'), path.join(FIXTURE, 'legacy-championship-rosters.json')),
-        gamesPlayed: fixtureHistory(),
-        loadDraftFacts: draftFacts,
-        ...input,
-    });
+    const { client, db, run, query } = await seasonImportLeague(t, { input: { gamesPlayed: fixtureHistory() } });
     /** each career row as [player ID, career FPts, career FP/G, seasons, all-time rank], by rank */
     const careers = async () => (await db.select().from(schema.playerCareers))
         .sort((a, b) => a.allTimeRank - b.allTimeRank || a.playerId.localeCompare(b.playerId))
         .map((c) => [c.playerId, c.totalFpts, c.fpg, c.seasons, c.allTimeRank]);
     const career = async (id: string) => (await careers()).find((row) => row[0] === id) ?? null;
-    const query = async <T>(sql: string) => (await league.client.query<T>(sql)).rows;
-    return { client: league.client, run, careers, career, query };
+    return { client, run, careers, career, query };
 }
 
 test("an import writes each player season's games played from the history file, and careers are FPts over games played", async (t) => {

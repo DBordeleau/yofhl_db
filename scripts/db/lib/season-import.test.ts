@@ -1,38 +1,14 @@
 import assert from 'node:assert/strict';
-import path from 'node:path';
-import test, { type TestContext } from 'node:test';
+import test from 'node:test';
 import { asc } from 'drizzle-orm';
-import { drizzle } from 'drizzle-orm/pglite';
 import * as schema from '@/db/schema';
-import { disposableLeague } from '@/lib/testing/disposable-league';
-import type { Db } from './connect';
-import type { DraftFactsLoader } from './draft-development';
-import { readGamesPlayedHistory } from './games-played';
-import { loadLeagueConfig } from './league-config';
-import { importSeasons, readLegacySeeds } from './season-import';
+import { seasonImportLeague } from './testing/season-import-league';
 
 // The season import, run through its one call against the invented league in season-import-fixture/.
 
-const FIXTURE = path.join('scripts', 'db', 'lib', 'season-import-fixture');
-
-// Stands in for the NHL lookups, so no test reaches the network.
-const draftFacts: DraftFactsLoader = async (pick) => ({ nhlId: 9000 + pick.overall, birthDate: '2004-06-01', draftedOn: pick.draftedOn, priorNhlGames: null });
-
-async function fixtureImport(t: TestContext) {
-    const db = drizzle((await disposableLeague(t)).client, { schema });
-    const result = await importSeasons({
-        db: db as unknown as Db,
-        config: loadLeagueConfig(path.join(FIXTURE, 'league.yml')),
-        dataDir: path.join(FIXTURE, 'data'),
-        seasons: [],
-        legacy: readLegacySeeds(path.join(FIXTURE, 'legacy-awards.json'), path.join(FIXTURE, 'legacy-championship-rosters.json')),
-        gamesPlayed: readGamesPlayedHistory(path.join(FIXTURE, 'games-played.json')), loadDraftFacts: draftFacts,
-    });
-    return { db, result };
-}
-
 test('a clean import stores the player IDs bare, though the Fantrax CSVs wrap them, and the legacy awards under their catalogue IDs', async (t) => {
-    const { db, result } = await fixtureImport(t);
+    const { db, run } = await seasonImportLeague(t);
+    const result = await run();
     assert.ok(result.ok);
 
     const players = (await db.select().from(schema.players)).map((p) => p.id).sort();
@@ -43,7 +19,8 @@ test('a clean import stores the player IDs bare, though the Fantrax CSVs wrap th
 });
 
 test('a clean import of the fixture league writes its standings, bracket, season result and history', async (t) => {
-    const { db, result } = await fixtureImport(t);
+    const { db, run } = await seasonImportLeague(t);
+    const result = await run();
 
     // the statuses it returns are covered in season-import-status.test.ts
     assert.ok(result.ok);
