@@ -1,25 +1,16 @@
 import assert from 'node:assert/strict';
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import test, { type TestContext } from 'node:test';
-import { drizzle } from 'drizzle-orm/pglite';
 import * as schema from '@/db/schema';
-import { disposableLeague } from '@/lib/testing/disposable-league';
-import type { Db } from './connect';
-import type { DraftFactsLoader } from './draft-development';
-import { readGamesPlayedHistory } from './games-played';
-import { loadLeagueConfig, type LeagueConfig } from './league-config';
-import { importSeasons, readLegacySeeds } from './season-import';
+import type { LeagueConfig } from './league-config';
+import { dataCopy, fixtureConfig, seasonImportLeague } from './testing/season-import-league';
 
 // The season import's bracket rules, run through its one call against the fixture league in
 // season-import-fixture/, varied per test. Its six teams: 1 Ashgrove, 2 Brimley, 3 Cobalt, 4 Dunmore
 // in the championship bracket (semis 4@1 and 3@2, final 3@1), 5 Elmsford and 6 Fernvale in consolation.
 
-const FIXTURE = path.join('scripts', 'db', 'lib', 'season-import-fixture');
 const PLAYOFFS = '2025-2026 Playoffs.csv';
-
-const draftFacts: DraftFactsLoader = async (pick) => ({ nhlId: 9000 + pick.overall, birthDate: '2004-06-01', draftedOn: pick.draftedOn, priorNhlGames: null });
 
 interface Variation {
     /** Changes a loaded copy of the fixture's league configuration. */
@@ -31,24 +22,10 @@ interface Variation {
 }
 
 async function variedImport(t: TestContext, { config: vary, data, seed }: Variation = {}) {
-    const db = drizzle((await disposableLeague(t, { seed })).client, { schema });
-    const config = loadLeagueConfig(path.join(FIXTURE, 'league.yml'));
+    const { db, run } = await seasonImportLeague(t, { league: { seed } });
+    const config = fixtureConfig();
     vary?.(config);
-    let dataDir = path.join(FIXTURE, 'data');
-    if (data) {
-        dataDir = mkdtempSync(path.join(tmpdir(), 'season-import-'));
-        t.after(() => rmSync(dataDir, { recursive: true, force: true }));
-        cpSync(path.join(FIXTURE, 'data'), dataDir, { recursive: true });
-        data(dataDir);
-    }
-    const result = await importSeasons({
-        db: db as unknown as Db,
-        config,
-        dataDir,
-        seasons: [],
-        legacy: readLegacySeeds(path.join(FIXTURE, 'legacy-awards.json'), path.join(FIXTURE, 'legacy-championship-rosters.json')),
-        gamesPlayed: readGamesPlayedHistory(path.join(FIXTURE, 'games-played.json')), loadDraftFacts: draftFacts,
-    });
+    const result = await run(data ? { config, dataDir: dataCopy(t, data) } : { config });
 
     // the imported bracket by franchise id, in drawing order
     const bracket = async () => {

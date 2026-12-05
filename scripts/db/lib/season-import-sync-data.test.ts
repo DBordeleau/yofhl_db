@@ -1,27 +1,15 @@
 import assert from 'node:assert/strict';
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import os from 'node:os';
+import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import test, { type TestContext } from 'node:test';
-import { drizzle } from 'drizzle-orm/pglite';
-import * as schema from '@/db/schema';
-import { disposableLeague } from '@/lib/testing/disposable-league';
-import type { Db } from './connect';
-import type { DraftFactsLoader } from './draft-development';
-import { readGamesPlayedHistory } from './games-played';
-import { loadLeagueConfig } from './league-config';
-import { importSeasons, readLegacySeeds, type SeasonImportInput } from './season-import';
+import { dataCopy, fixtureGamesPlayed, fixtureLegacy, seasonImportLeague, type ImportInput } from './testing/season-import-league';
 
 // What only the season sync supplies (regular-season games, weeks and skater categories) survives a season
 // import of the same season, whose CSVs hold none of it. Each test imports the invented league in
 // season-import-fixture/, writes what the season sync would have, then imports again. Its six teams:
 // 1 Ashgrove, 2 Brimley, 3 Cobalt, 4 Dunmore, 5 Elmsford, 6 Fernvale.
 
-const FIXTURE = path.join('scripts', 'db', 'lib', 'season-import-fixture');
 const PLAYER_STATS = '2025-2026 Player Stats.csv';
-
-const draftFacts: DraftFactsLoader = async (pick) => ({ nhlId: 9000 + pick.overall, birthDate: '2004-06-01', draftedOn: pick.draftedOn, priorNhlGames: null });
-const fixtureLegacy = () => readLegacySeeds(path.join(FIXTURE, 'legacy-awards.json'), path.join(FIXTURE, 'legacy-championship-rosters.json'));
 
 // what the season sync writes for 2025–26: two weeks, four regular-season games (one a tie), and category
 // totals for three skaters (Kyle Knox among them)
@@ -42,35 +30,27 @@ const SYNC_WRITES = `
     update league.player_seasons set goals = 4, assists = 3, shots = 30, hits = 12, blocks = 2 where player_id = '0fx0b' and season_year = 2026;`;
 
 // `first` varies the import before the season sync's writes
-async function syncedLeague(t: TestContext, first: Partial<Omit<SeasonImportInput, 'db'>> = {}) {
-    const league = await disposableLeague(t);
-    const db = drizzle(league.client, { schema });
-    const run = (input: Partial<Omit<SeasonImportInput, 'db'>> = {}) =>
-        importSeasons({ db: db as unknown as Db, config: loadLeagueConfig(path.join(FIXTURE, 'league.yml')), dataDir: path.join(FIXTURE, 'data'), seasons: [], legacy: fixtureLegacy(), gamesPlayed: readGamesPlayedHistory(path.join(FIXTURE, 'games-played.json')), loadDraftFacts: draftFacts, ...input });
+async function syncedLeague(t: TestContext, first: ImportInput = {}) {
+    const { client, run, query } = await seasonImportLeague(t);
 
     assert.equal((await run(first)).ok, true);
-    await league.client.exec(SYNC_WRITES);
+    await client.exec(SYNC_WRITES);
 
-    const query = async <T>(sql: string) => (await league.client.query<T>(sql)).rows;
     const regularGames = () => query(`select * from league.matchups where stage = 'regular' order by id`);
     const weeks = () => query(`select * from league.weeks order by season_year, week`);
 
-    return { client: league.client, run, query, regularGames, weeks };
+    return { client, run, query, regularGames, weeks };
 }
 
 // a copy of the fixture's data folder with one export changed
-function dataCopy(t: TestContext, file: string, replacements: [string, string][]) {
-    const dir = mkdtempSync(path.join(os.tmpdir(), 'season-import-'));
-    t.after(() => rmSync(dir, { recursive: true, force: true }));
-    cpSync(path.join(FIXTURE, 'data'), dir, { recursive: true });
+const changedExport = (t: TestContext, file: string, replacements: [string, string][]) => dataCopy(t, (dir) => {
     let text = readFileSync(path.join(dir, file), 'utf8');
     for (const [from, to] of replacements) {
         assert.ok(text.includes(from), `${file} should contain ${from}`);
         text = text.replace(from, to);
     }
     writeFileSync(path.join(dir, file), text);
-    return dir;
-}
+});
 
 test('a re-import keeps every regular-season game, ids included, and the season\'s weeks', async (t) => {
     const { run, regularGames, weeks } = await syncedLeague(t);
@@ -92,11 +72,11 @@ test('a re-import rewrites player seasons from the CSVs, keeping their category 
     ));
     // Aaron Ashby's points change; Kyle Knox ends the season a free agent with no points and no games played, so the
     // keep rule drops him
-    const changed = dataCopy(t, PLAYER_STATS, [
+    const changed = changedExport(t, PLAYER_STATS, [
         ['"*0fx01*","Aaron Ashby","TOR","C","ASH","300","3.75"', '"*0fx01*","Aaron Ashby","TOR","C","ASH","305","3.81"'],
         ['"*0fx0b*","Kyle Knox","LAK","RW","FA","45","0.9"', '"*0fx0b*","Kyle Knox","LAK","RW","FA","0","0"'],
     ]);
-    const history = readGamesPlayedHistory(path.join(FIXTURE, 'games-played.json'));
+    const history = fixtureGamesPlayed();
     const withoutKnox = { ...history, coverage: [{ ...history.coverage[0], players: history.coverage[0].players - 1 }], players: history.players.filter((row) => row.id !== '0fx0b') };
 
     assert.equal((await run({ dataDir: changed, gamesPlayed: withoutKnox })).ok, true);
@@ -117,7 +97,7 @@ test('a re-import replaces the playoff games from the CSVs, reapplying saved bra
     // the admin gave the final to Cobalt, and Dunmore's semifinal score was corrected in the export
     await client.exec(`insert into league.matchup_overrides (season_year, round, franchise_a, franchise_b, winner_franchise_id, bracket, note)
                        values (2026, 2, 1, 3, 3, null, 'Ashgrove forfeited')`);
-    const changed = dataCopy(t, '2025-2026 Playoffs.csv', [['"Dunmore Drakes","210.5"', '"Dunmore Drakes","215.5"']]);
+    const changed = changedExport(t, '2025-2026 Playoffs.csv', [['"Dunmore Drakes","210.5"', '"Dunmore Drakes","215.5"']]);
 
     assert.equal((await run({ dataDir: changed })).ok, true);
     assert.deepEqual(await query(`
@@ -145,7 +125,7 @@ test('a failed re-import leaves the regular-season games, weeks and category tot
     ]);
     const before = await everything();
     // Kyle Knox drops out of the keep rule, then the legacy seeding fails after the season is written
-    const changed = dataCopy(t, PLAYER_STATS, [['"*0fx0b*","Kyle Knox","LAK","RW","FA","45","0.9"', '"*0fx0b*","Kyle Knox","LAK","RW","FA","0","0"']]);
+    const changed = changedExport(t, PLAYER_STATS, [['"*0fx0b*","Kyle Knox","LAK","RW","FA","45","0.9"', '"*0fx0b*","Kyle Knox","LAK","RW","FA","0","0"']]);
     // the same winner of the same award twice, which only the awards table's key refuses
     const legacy = fixtureLegacy();
     legacy.awards.push({ ...legacy.awards[0] });

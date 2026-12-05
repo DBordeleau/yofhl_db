@@ -21,7 +21,8 @@ test('curated edits against disposable Postgres', async t => {
         insert into league.awards (season_year, award, player_id, team_season_id) values (2026, 'wayne-gretzky', 'p1', 3);
         insert into league.matchups (id, season_year, stage, round, bracket, slot, away_team_season_id, home_team_season_id, away_score, home_score, winner_team_season_id)
         values (1, 2025, 'playoff', 1, 'championship', 1, 1, 2, 100, 90, 1), (2, 2026, 'playoff', 1, 'championship', 1, 3, 4, 100, 90, 3),
-               (3, 2026, 'regular', 1, 'championship', 1, 3, 4, 50, 60, 4);
+               (3, 2026, 'regular', 1, 'championship', 1, 3, 4, 50, 60, 4),
+               (4, 2025, 'playoff', 1, 'consolation', 1, 2, 5, 80, 80, null), (5, 2025, 'playoff', 2, 'consolation', 1, 2, 5, 70, 75, 5);
     ` });
     const edits = await import('./curated-edits');
     const recorder = () => {
@@ -195,6 +196,24 @@ test('curated edits against disposable Postgres', async t => {
         assert.equal((await game()).champion, 4, 'season results refreshed before the failure');
         assert.equal(cache.tags.length, 9);
         await edits.saveMatchup(2026, 2, 'score', '', recorder());
+    });
+
+    const winnerOf = async (id: number) =>
+        (await query<{ winner: number | null }>(`select winner_team_season_id as winner from league.matchups where id = ${id}`))[0].winner;
+
+    await t.test('a playoff game the home team won on the score goes to the home team', async () => {
+        assert.deepEqual(await edits.saveMatchup(2025, 5, 'score', 'Checked', recorder()), { ok: true });
+        assert.equal(await winnerOf(5), 5);
+        await edits.saveMatchup(2025, 5, 'score', '', recorder());
+    });
+
+    await t.test('a tied playoff game has no winner until bracket review names one', async () => {
+        assert.deepEqual(await edits.saveMatchup(2025, 4, 'score', 'Checked', recorder()), { ok: true });
+        assert.equal(await winnerOf(4), null, 'a tie has no winner');
+        await edits.saveMatchup(2025, 4, 3, 'Coin flip', recorder());
+        assert.equal(await winnerOf(4), 5, 'bracket review settles the tie');
+        await edits.saveMatchup(2025, 4, 'score', '', recorder());
+        assert.equal(await winnerOf(4), null);
     });
 
     await client.exec(`insert into league.team_management (franchise_id, owner_uid, owner_email)
