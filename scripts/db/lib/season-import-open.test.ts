@@ -1,31 +1,21 @@
 import assert from 'node:assert/strict';
-import { cpSync, mkdtempSync, rmSync } from 'node:fs';
-import os from 'node:os';
+import { rmSync } from 'node:fs';
 import path from 'node:path';
 import test, { type TestContext } from 'node:test';
 import { asc, eq } from 'drizzle-orm';
-import { drizzle } from 'drizzle-orm/pglite';
 import * as schema from '@/db/schema';
-import { disposableLeague, type LeagueOptions } from '@/lib/testing/disposable-league';
-import type { Db } from './connect';
-import type { DraftFactsLoader } from './draft-development';
-import { readGamesPlayedHistory } from './games-played';
-import { loadLeagueConfig, type LeagueConfig } from './league-config';
-import { importSeasons, readLegacySeeds, type SeasonImportInput } from './season-import';
+import type { LeagueOptions } from '@/lib/testing/disposable-league';
+import type { LeagueConfig } from './league-config';
+import { dataCopy, fixtureConfig, seasonImportLeague } from './testing/season-import-league';
 
 // Opening the season being played: a season with a Fantrax block in the league configuration and no CSVs
 // is created by the season import with zeroed standings, ready for the season sync. Each test runs the
 // module's one call against the invented league in season-import-fixture/, with a loaded copy of its
 // configuration that adds a 2026–27 Fantrax block, or a copy of its data folder.
 
-const FIXTURE = path.join('scripts', 'db', 'lib', 'season-import-fixture');
-
-const draftFacts: DraftFactsLoader = async (pick) => ({ nhlId: 9000 + pick.overall, birthDate: '2004-06-01', draftedOn: pick.draftedOn, priorNhlGames: null });
-const fixtureLegacy = () => readLegacySeeds(path.join(FIXTURE, 'legacy-awards.json'), path.join(FIXTURE, 'legacy-championship-rosters.json'));
-
 // the fixture league with 2026–27 started on Fantrax: every franchise mapped, no CSVs yet
 function withLiveSeason(): LeagueConfig {
-    const config = loadLeagueConfig(path.join(FIXTURE, 'league.yml'));
+    const config = fixtureConfig();
     config.seasons[2027] = {
         fantrax: {
             league: 'fixtureleague002',
@@ -36,24 +26,7 @@ function withLiveSeason(): LeagueConfig {
 }
 
 async function league(t: TestContext, options: LeagueOptions = {}) {
-    const disposable = await disposableLeague(t, options);
-    const db = drizzle(disposable.client, { schema });
-    const run = (input: Partial<Omit<SeasonImportInput, 'db'>> = {}) =>
-        importSeasons({ db: db as unknown as Db, config: withLiveSeason(), dataDir: path.join(FIXTURE, 'data'), seasons: [], legacy: fixtureLegacy(), gamesPlayed: readGamesPlayedHistory(path.join(FIXTURE, 'games-played.json')), loadDraftFacts: draftFacts, ...input });
-
-    // every row of every table and materialized view in the league schema, to compare before and after
-    const everyRow = async () => {
-        const { rows: relations } = await disposable.client.query<{ name: string }>(
-            `select c.relname as name from pg_class c join pg_namespace n on n.oid = c.relnamespace
-             where n.nspname = 'league' and c.relkind in ('r', 'm') order by c.relname`,
-        );
-        const contents: Record<string, string[]> = {};
-        for (const { name } of relations) {
-            const { rows } = await disposable.client.query(`select * from league."${name}"`);
-            contents[name] = rows.map((row) => JSON.stringify(row)).sort();
-        }
-        return contents;
-    };
+    const { db, run, everyRow } = await seasonImportLeague(t, { league: options, input: { config: withLiveSeason() } });
 
     // a season's team seasons as the archive holds them: identity, then standings
     const teamSeasons = async (year: number) => {
@@ -63,15 +36,6 @@ async function league(t: TestContext, options: LeagueOptions = {}) {
     };
 
     return { db, run, everyRow, teamSeasons };
-}
-
-// a copy of the fixture's data folder for the test to change
-function dataCopy(t: TestContext, change: (dir: string) => void) {
-    const dir = mkdtempSync(path.join(os.tmpdir(), 'season-open-'));
-    t.after(() => rmSync(dir, { recursive: true, force: true }));
-    cpSync(path.join(FIXTURE, 'data'), dir, { recursive: true });
-    change(dir);
-    return dir;
 }
 
 test('opening: a season with a Fantrax block and no CSVs gets one team season per mapped franchise, with its era identity and zeroed standings', async (t) => {
