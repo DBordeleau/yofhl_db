@@ -1,9 +1,7 @@
 // Who's in for the next week to lock: every active franchise, and whether it has a Pick'em pick on every matchup.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pickemLeague, scheduleOf, SEASON } from './testing/pickem-league';
-
-const now = () => Date.now();
+import { now, pickemLeague, scheduleOf, SEASON } from './testing/pickem-league';
 
 test('the next week to lock lists every active franchise by owner and current identity, none in yet', async t => {
     const { act } = await pickemLeague(t);

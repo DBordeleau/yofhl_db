@@ -1,9 +1,8 @@
 // The lock: noon Eastern on the week's first day, read through a week of the live season.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { liveSeasonState, pickemLeague, SEASON } from './testing/pickem-league';
+import { DAY, liveSeasonState, pickemLeague, SEASON } from './testing/pickem-league';
 
-const DAY = 86400 * 1000;
 // Week starts (ISO), and the lock each must get: noon in Toronto on the start's date in Toronto.
 const STARTS: [start: string, lock: string][] = [
     ['2026-10-07T04:00:00.000Z', '2026-10-07T16:00:00.000Z'], // a Wednesday opening week, midnight EDT

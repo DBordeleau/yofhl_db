@@ -1,10 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { endOf, FREEZES_AT, MID_SEASON, SEASON, seasonSyncLeague, WEEKS } from './testing/season-sync-league';
-
-const HOUR = 3600_000;
-const DAY = 24 * HOUR;
-type League = Awaited<ReturnType<typeof seasonSyncLeague>>;
+import { DAY, endOf, FREEZES_AT, HOUR, MID_SEASON, SEASON, seasonSyncLeague, WEEKS, type SeasonSyncLeague as League } from './testing/season-sync-league';
 
 // The run's own rules are checked against the tables it writes; the last tests read through the record book and Compare.
 /** the season's stored regular-season games: [week, away franchise, home franchise, away score, home score, winning franchise] */

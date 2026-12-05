@@ -1,24 +1,9 @@
 import assert from 'node:assert/strict';
-import test, { type TestContext } from 'node:test';
-import { daysOf, endOf, SEASON, seasonSyncLeague } from './testing/season-sync-league';
+import test from 'node:test';
+import {
+    DAY, endOf, FINAL, HOUR, PLAYOFF_DAYS, playoffLeague, playQuarterfinals, playToTheFinal, QUARTERFINALS, SEASON, SEMIFINALS,
+} from './testing/season-sync-league';
 import { catalogueAward } from '@/lib/awards';
-
-const HOUR = 3600_000;
-const DAY = 24 * HOUR;
-const QUARTERFINALS = 22;
-const SEMIFINALS = 23;
-const FINAL = 24;
-/** every roster period of the playoffs */
-const PLAYOFF_DAYS = [...daysOf(QUARTERFINALS), ...daysOf(SEMIFINALS), ...daysOf(FINAL)];
-
-/** an eight-team league: fxN is franchise N, ranked N, so seeds 1–6 make the playoffs and 7 and 8 miss them */
-const playoffLeague = (t: TestContext) => seasonSyncLeague(t, { teams: 8 });
-
-/** Fantrax's Quarterfinals as seeded, played and final: 5 beats 4 and 3 beats 6; 7 v 8 is outside the bracket */
-function playQuarterfinals(league: Awaited<ReturnType<typeof playoffLeague>>) {
-    league.setPairings(QUARTERFINALS, [[null, 1], [5, 4], [null, 2], [6, 3], [7, 8]]);
-    league.setScores(QUARTERFINALS, [[5, 4, 410.5, 398.25], [6, 3, 350, 402.1], [7, 8, 300, 200]]);
-}
 
 /** the season page's bracket: [round, slot, away franchise, home franchise, away score, home score, winner] per game */
 async function bracket(league: Awaited<ReturnType<typeof playoffLeague>>) {
@@ -129,16 +114,6 @@ test('a level game goes to the team Fantrax placed in the next round', async t =
     assert.deepEqual((await bracket(league))[0], [1, 0, 5, 4, 400, 400, 4]);
     assert.deepEqual(placed.result.outcome === 'synced' && placed.result.warnings, []);
 });
-
-/** the Quarterfinals and Semifinals played and synced the morning after each, leaving 3 v 1 in the Final */
-async function playToTheFinal(league: Awaited<ReturnType<typeof playoffLeague>>) {
-    playQuarterfinals(league);
-    await league.run(endOf(QUARTERFINALS) + 7 * HOUR);
-    league.setPairings(SEMIFINALS, [[5, 1], [3, 2]]);
-    league.setScores(SEMIFINALS, [[5, 1, 380, 420.75], [3, 2, 333.3, 333.2]]);
-    await league.run(endOf(SEMIFINALS) + 7 * HOUR);
-    league.setPairings(FINAL, [[3, 1]]);
-}
 
 test('a level Final has no champion and records a warning, and setting its winner in bracket review publishes the season', async t => {
     const league = await playoffLeague(t);

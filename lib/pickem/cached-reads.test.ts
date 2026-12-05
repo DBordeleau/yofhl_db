@@ -2,9 +2,8 @@
 // changes which matchups an entry has picked, and settle when it records or freezes a week.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pickemLeague, SEASON } from './testing/pickem-league';
+import { now, pickemLeague, SEASON } from './testing/pickem-league';
 
-const now = () => Date.now();
 const ALL: [number, number][] = [[1, 2], [3, 4], [5, 6], [7, 8], [9, 10]];
 
 /** everything /pickem reads for an anonymous visitor */
