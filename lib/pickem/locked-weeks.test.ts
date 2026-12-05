@@ -1,25 +1,9 @@
 // Locked weeks: the breakdown everyone sees from the lock on, and settle recording each locked week's pairings.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DAY, liveSeasonState, pickemLeague, scheduleOf, SEASON, weeksAroundNow } from './testing/pickem-league';
-
-const now = () => Date.now();
-type League = Awaited<ReturnType<typeof pickemLeague>>;
-
-/** each owner's Pick'em picks on week `week`, saved now: [owner N, matchup, picked] */
-async function savePicks({ act, signInAs, signOut }: League, week: number, picks: [number, [number, number], number][]) {
-    for (const [owner, matchup, picked] of picks) {
-        await signInAs(`owner-${owner}`);
-        assert.deepEqual(await act(p => p.savePickemPick({ now: now(), seasonYear: SEASON, week, matchup, picked })), { ok: true });
-    }
-    await signOut();
-}
-
-async function readAt(league: League, week: number, time: number, asker: 'nobody' | 'session' = 'nobody') {
-    const read = await league.act(p => p.readWeek({ now: time, seasonYear: SEASON, week, asker }));
-    assert.ok(read.status === 'week', `week ${week} reads`);
-    return read.week;
-}
+import {
+    DAY, liveSeasonState, now, pickemLeague, readAt, savePicks, scheduleOf, SEASON, settleAt, weeksAroundNow, type PickemLeague as League,
+} from './testing/pickem-league';
 
 /** a breakdown as [away, home, away entries' franchises, home entries' franchises] per matchup */
 const sides = (week: Awaited<ReturnType<typeof readAt>>) => week.breakdown?.map(item =>
@@ -58,8 +42,7 @@ const setPairs = ({ live }: League, number: number, pairs: [number, number][]) =
     live.fantrax.core.schedule.find(round => round.week === number)!.matchups = scheduleOf(pairs);
 };
 
-const settle = (league: League, time = now()) => league.act(p => p.settle({ now: time }));
-const weeksOf = (result: Awaited<ReturnType<typeof settle>>) => result.recorded.map(item => [item.seasonYear, item.week]);
+const weeksOf = (result: Awaited<ReturnType<typeof settleAt>>) => result.recorded.map(item => [item.seasonYear, item.week]);
 
 test('settle records a locked week\'s pairings and lock once, and the breakdown counts Pick\'em picks against them', async t => {
     const league = await pickemLeague(t);
@@ -71,11 +54,11 @@ test('settle records a locked week\'s pairings and lock once, and the breakdown 
     const expected = [[2, 1, [], [1]], [3, 5, [], []], [4, 6, [], []], [7, 8, [], [7]], [9, 10, [], []]];
     assert.deepEqual(sides(await readAt(league, 6, now())), expected, 'before settle, the live pairing');
 
-    assert.deepEqual(weeksOf(await settle(league)), [1, 2, 3, 4, 5, 6].map(week => [SEASON, week]));
+    assert.deepEqual(weeksOf(await settleAt(league)), [1, 2, 3, 4, 5, 6].map(week => [SEASON, week]));
     // Afterwards Fantrax changes week 6 again, pairing and start; neither the record nor a second settle follow it.
     setPairs(league, 6, [[1, 2], [3, 4], [5, 6], [7, 8], [9, 10]]);
     startAgo(league, 6, 2);
-    assert.deepEqual(weeksOf(await settle(league)), [], 'a second run changes nothing');
+    assert.deepEqual(weeksOf(await settleAt(league)), [], 'a second run changes nothing');
 
     const week = await readAt(league, 6, now());
     assert.equal(week.lock, recordedLock);
@@ -91,21 +74,21 @@ test('settle records a locked week\'s pairings and lock once, and the breakdown 
 test('settle skips weeks before the start week and weeks not yet locked, and catches up a missed evening', async t => {
     const league = await pickemLeague(t, { launch: { seasonYear: SEASON, week: 3 } });
     const lockOf5 = Date.parse((await readAt(league, 5, now())).lock);
-    assert.deepEqual(weeksOf(await settle(league, lockOf5 - 1000)), [[SEASON, 3], [SEASON, 4]]);
-    assert.deepEqual(weeksOf(await settle(league)), [[SEASON, 5]], 'the next run records the week the last one missed');
-    assert.deepEqual(weeksOf(await settle(league)), []);
+    assert.deepEqual(weeksOf(await settleAt(league, lockOf5 - 1000)), [[SEASON, 3], [SEASON, 4]]);
+    assert.deepEqual(weeksOf(await settleAt(league)), [[SEASON, 5]], 'the next run records the week the last one missed');
+    assert.deepEqual(weeksOf(await settleAt(league)), []);
     // Week 6 had not locked, so it was not recorded: once it locks, its pairing is whatever Fantrax has then.
     setPairs(league, 6, [[1, 3], [2, 4], [5, 7], [6, 8], [9, 10]]);
     startAgo(league, 6);
     assert.deepEqual((await readAt(league, 6, now())).matchups.map(item => [item.away.id, item.home.id]), [[1, 3], [2, 4], [5, 7], [6, 8], [9, 10]]);
-    assert.deepEqual(weeksOf(await settle(league)), [[SEASON, 6]]);
+    assert.deepEqual(weeksOf(await settleAt(league)), [[SEASON, 6]]);
 });
 
 test('settle skips playoff rounds and does nothing while Pick\'em is switched off', async t => {
     const late = await pickemLeague(t, { live: liveSeasonState(weeksAroundNow(26)) });
-    assert.deepEqual(weeksOf(await settle(late)), Array.from({ length: 23 }, (_, index) => [SEASON, index + 1]), 'weeks 24 and 25 are playoff rounds');
+    assert.deepEqual(weeksOf(await settleAt(late)), Array.from({ length: 23 }, (_, index) => [SEASON, index + 1]), 'weeks 24 and 25 are playoff rounds');
     const off = await pickemLeague(t, { launch: null });
-    assert.deepEqual(weeksOf(await settle(off)), []);
+    assert.deepEqual(weeksOf(await settleAt(off)), []);
 });
 
 test('no caller can save or clear a Pick\'em pick on a locked week, before or after settle records it', async t => {
@@ -125,7 +108,7 @@ test('no caller can save or clear a Pick\'em pick on a locked week, before or af
         assert.deepEqual(sides(await readAt(league, 6, now())), [[1, 2, [1], []], [3, 4, [], []], [5, 6, [], []], [7, 8, [], []], [9, 10, [], []]]);
     };
     await attempts();
-    assert.deepEqual(weeksOf(await settle(league)), [1, 2, 3, 4, 5, 6].map(week => [SEASON, week]));
+    assert.deepEqual(weeksOf(await settleAt(league)), [1, 2, 3, 4, 5, 6].map(week => [SEASON, week]));
     await attempts();
 });
 
@@ -134,7 +117,7 @@ test('a recorded week stays locked when Fantrax later moves its start into the f
     await savePicks(league, 6, [[1, [1, 2], 1]]);
     startAgo(league, 6);
     const recordedLock = (await readAt(league, 6, now())).lock;
-    assert.deepEqual(weeksOf(await settle(league)), [1, 2, 3, 4, 5, 6].map(week => [SEASON, week]));
+    assert.deepEqual(weeksOf(await settleAt(league)), [1, 2, 3, 4, 5, 6].map(week => [SEASON, week]));
     // Fantrax moves week 6 to start in three days, so its live lock has not come yet.
     league.live.fantrax.core.weeks.find(week => week.number === 6)!.startDate = new Date(Date.now() + 3 * DAY).toISOString();
 

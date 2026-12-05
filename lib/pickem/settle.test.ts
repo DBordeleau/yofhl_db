@@ -6,26 +6,14 @@ import { createMemoryLiveSeason } from '@/lib/fantrax/memory-live-season';
 import { fakeFantrax, SEED as FANTRAX_SEED } from '@/lib/fantrax/testing/fake-fantrax';
 import { disposableLeague } from '@/lib/testing/disposable-league';
 import type { PickemPorts } from './ports';
-import { DAY, liveSeasonState, pickemLeague, SEASON, weeksAroundNow } from './testing/pickem-league';
+import { DAY, now, pickemLeague, SCORES, SEASON, settleAt, shortSeason } from './testing/pickem-league';
 
-const now = () => Date.now();
-type League = Awaited<ReturnType<typeof pickemLeague>>;
 // Week 6 is this season's only Pick'em week and its last regular-season week (7–9 are playoff rounds).
 const launch = { seasonYear: SEASON, week: 6 };
-const shortSeason = () => liveSeasonState(weeksAroundNow(6, 9));
-/** 1 beats 2, 3 beats 4, 6 beats 5, 8 beats 7, 10 beats 9 */
-const SCORES: [number, number, number, number][] = [[1, 2, 9, 1], [3, 4, 9, 1], [5, 6, 1, 9], [7, 8, 1, 9], [9, 10, 1, 9]];
-
-/** settle at `time`, run as the cron route would, with the app queries it made and the tags it expired */
-async function settleAt(league: League, time: number) {
-    const before = league.league.queries();
-    const { result, revalidatedTags } = await league.league.runAsRoute('/api/cron/fantrax', () => league.pickem.settle({ now: time }));
-    return { ...result, queries: league.league.queries() - before, revalidatedTags };
-}
 
 test('a lock that passes on an evening with no new capture is recorded', async t => {
     // Week 6 started six days ago, so its lock has passed; weeks 7–9 are playoff rounds.
-    const league = await pickemLeague(t, { launch, live: liveSeasonState(weeksAroundNow(7, 9)) });
+    const league = await pickemLeague(t, { launch, live: shortSeason(7) });
     // An earlier evening's capture is the saved snapshot; nothing has changed on Fantrax since, and no capture runs.
     league.live.saved = structuredClone(league.live.fantrax);
     league.live.down = new Set(['core', 'scores', 'leaders', 'rosterStats']);
@@ -38,7 +26,7 @@ test('a lock that passes on an evening with no new capture is recorded', async t
 });
 
 test('after the season freezes, a last regular-season week marked final late is frozen and the season\'s Pick\'em completed', async t => {
-    const league = await pickemLeague(t, { launch, live: shortSeason() });
+    const league = await pickemLeague(t, { launch, live: shortSeason(6) });
     // Week 6 is played and recorded while its correction window is open.
     league.playWeek(6, 30);
     league.setScores(6, SCORES);
@@ -59,7 +47,7 @@ test('after the season freezes, a last regular-season week marked final late is 
 });
 
 test('once the season\'s Pick\'em is complete, settle makes no app query and expires nothing', async t => {
-    const league = await pickemLeague(t, { launch, live: shortSeason() });
+    const league = await pickemLeague(t, { launch, live: shortSeason(6) });
     league.playWeek(6, 8);
     league.setScores(6, SCORES);
     const completing = await settleAt(league, now());
@@ -74,7 +62,7 @@ test('once the season\'s Pick\'em is complete, settle makes no app query and exp
 });
 
 test('in a season with no Pick\'em, settle makes no app query', async t => {
-    const league = await pickemLeague(t, { launch: { seasonYear: SEASON + 1, week: 1 }, live: shortSeason() });
+    const league = await pickemLeague(t, { launch: { seasonYear: SEASON + 1, week: 1 }, live: shortSeason(6) });
     league.playWeek(6, 8);
     const settled = await settleAt(league, now());
     assert.deepEqual([settled.recorded, settled.frozen, settled.held, settled.completed], [[], [], [], []]);

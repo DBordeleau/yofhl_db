@@ -2,43 +2,14 @@
 // season starts empty on its own, past seasons read from Pick'em's own record, and an entry belongs to its franchise.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DAY, liveSeasonState, pickemLeague, SEASON, weeksAroundNow } from './testing/pickem-league';
+import {
+    DAY, leaderboardAt, now, pickemLeague, records, savePicks, SCORES, SEASON, settleAt, shortSeason, weekAt, weeksAroundNow, type PickemLeague as League,
+} from './testing/pickem-league';
 
-const now = () => Date.now();
-type League = Awaited<ReturnType<typeof pickemLeague>>;
 const NEXT = SEASON + 1;
 // Weeks 5 and 6 are this season's Pick'em: week 5 starts tomorrow, week 6 a week later, and week 6 is the last
 // regular-season week (7–9 are playoff rounds).
 const launch = { seasonYear: SEASON, week: 5 };
-const shortSeason = () => liveSeasonState(weeksAroundNow(5, 9));
-
-/** each owner's Pick'em picks on week `week` of `seasonYear`, saved now: [owner N, matchup, picked] */
-async function savePicks({ act, signInAs, signOut }: League, week: number, picks: [number, [number, number], number][], seasonYear = SEASON) {
-    for (const [owner, matchup, picked] of picks) {
-        await signInAs(`owner-${owner}`);
-        assert.deepEqual(await act(p => p.savePickemPick({ now: now(), seasonYear, week, matchup, picked })), { ok: true });
-    }
-    await signOut();
-}
-
-async function leaderboardAt(league: League, time: number, seasonYear?: number) {
-    const read = await league.act(p => p.readPickemLeaderboard({ now: time, seasonYear }));
-    assert.ok(read.status === 'leaderboard', `the ${seasonYear ?? 'current'} leaderboard reads`);
-    return read;
-}
-
-async function weekAt(league: League, time: number, seasonYear: number | undefined, week?: number | 'last-locked') {
-    const read = await league.act(p => p.readWeek({ now: time, seasonYear, week, asker: 'nobody' }));
-    assert.ok(read.status === 'week', `week ${week ?? 'next'} of ${seasonYear ?? 'the current season'} reads`);
-    return read;
-}
-
-/** entries as [rank, franchise, correct, wrong] */
-const records = (entries: { rank: number; franchise: { id: number }; correct: number; wrong: number }[]) =>
-    entries.map(entry => [entry.rank, entry.franchise.id, entry.correct, entry.wrong]);
-
-/** 1 beats 2, 3 beats 4, 6 beats 5, 8 beats 7, 10 beats 9 */
-const SCORES: [number, number, number, number][] = [[1, 2, 9, 1], [3, 4, 9, 1], [5, 6, 1, 9], [7, 8, 1, 9], [9, 10, 1, 9]];
 
 /**
  * Plays this season's Pick'em to the end: weeks 5 and 6 picked while open, then both played and scored, week 5's
@@ -55,10 +26,8 @@ async function playSeason(league: League) {
     return Date.parse(league.weekOf(6).endDate) + 7 * DAY;
 }
 
-const settleAt = (league: League, time: number) => league.act(p => p.settle({ now: time }));
-
 test('settle marks a season complete once its last regular-season week freezes, and from then the Pick\'em leaderboard names the winner', async t => {
-    const league = await pickemLeague(t, { launch, live: shortSeason() });
+    const league = await pickemLeague(t, { launch, live: shortSeason(5) });
     const lastWindowCloses = await playSeason(league);
 
     const early = await settleAt(league, lastWindowCloses - 1000);
@@ -81,7 +50,7 @@ test('settle marks a season complete once its last regular-season week freezes, 
 });
 
 test('entries level in first place are joint winners', async t => {
-    const league = await pickemLeague(t, { launch: { seasonYear: SEASON, week: 6 }, live: shortSeason() });
+    const league = await pickemLeague(t, { launch: { seasonYear: SEASON, week: 6 }, live: shortSeason(5) });
     await savePicks(league, 6, [[1, [1, 2], 1], [1, [3, 4], 3], [2, [1, 2], 1], [2, [5, 6], 6], [3, [7, 8], 8]]);
     league.playWeek(6, 8);
     league.setScores(6, SCORES);
@@ -93,7 +62,7 @@ test('entries level in first place are joint winners', async t => {
 });
 
 test('the next season starts at its first week with an empty Pick\'em leaderboard, and the season before stays readable from Pick\'em\'s own record', async t => {
-    const league = await pickemLeague(t, { launch, live: shortSeason() });
+    const league = await pickemLeague(t, { launch, live: shortSeason(5) });
     const lastWindowCloses = await playSeason(league);
     await settleAt(league, lastWindowCloses);
     const finished = await leaderboardAt(league, lastWindowCloses);
@@ -134,7 +103,7 @@ test('the next season starts at its first week with an empty Pick\'em leaderboar
 });
 
 test('a past season shows its franchises\' season identities; the season being played shows current identities', async t => {
-    const league = await pickemLeague(t, { launch, live: shortSeason() });
+    const league = await pickemLeague(t, { launch, live: shortSeason(5) });
     const lastWindowCloses = await playSeason(league);
     await settleAt(league, lastWindowCloses);
     league.moveToSeason(NEXT, weeksAroundNow(1));
@@ -170,11 +139,7 @@ test('a new owner account managing a franchise reads and continues its existing 
     await savePicks(league, 6, [[1, [1, 2], 1], [1, [3, 4], 4]]);
     // The admin hands franchise 1 to a new owner account.
     await league.league.client.exec(`update league.team_management set owner_uid = 'owner-new' where franchise_id = 1`);
-    const yours = async () => {
-        const read = await league.act(p => p.readWeek({ now: now(), seasonYear: SEASON, week: 6, asker: 'session' }));
-        assert.ok(read.status === 'week');
-        return read.week.yours;
-    };
+    const yours = async () => (await weekAt(league, now(), SEASON, 6, 'session')).week.yours;
 
     await league.signInAs('owner-new');
     assert.deepEqual(await yours(), { status: 'entry', franchiseId: 1, picks: [{ matchup: [1, 2], picked: 1 }, { matchup: [3, 4], picked: 4 }] });
@@ -192,7 +157,7 @@ test('a season with no Pick\'em has no Pick\'em leaderboard and no weeks', async
 });
 
 test('settle does not mark a season complete while an earlier week is held with missing scores', async t => {
-    const league = await pickemLeague(t, { launch, live: shortSeason() });
+    const league = await pickemLeague(t, { launch, live: shortSeason(5) });
     const lastWindowCloses = await playSeason(league);
     // Drop one pairing from week 5's Fantrax scores so week 5 is held while week 6 freezes
     league.setScores(5, SCORES.slice(1));

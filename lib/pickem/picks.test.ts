@@ -1,9 +1,7 @@
 // Making Pick'em picks: saving, changing and clearing them before the lock, and who sees them.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { liveSeasonState, pickemLeague, scheduleOf, SEASON } from './testing/pickem-league';
-
-const now = () => Date.now();
+import { liveSeasonState, now, pickemLeague, scheduleOf, SEASON } from './testing/pickem-league';
 
 test('a signed-in owner sees the next week to lock and saves a Pick\'em pick on it', async t => {
     const { act, signInAs } = await pickemLeague(t);
