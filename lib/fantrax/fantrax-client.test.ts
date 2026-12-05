@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { seasonDates } from '@/lib/award-vote/season-dates';
 import { createFantraxClient, directoryPlayer, readCore } from './fantrax-client';
-import { recorded, serving } from './testing/fake-fantrax';
+import { recorded, serving, servingPage } from './testing/fake-fantrax';
 
 // A recorded response body, as parsed JSON. Edits that reach into it name the part they change.
 type RecordedBody = Record<string, unknown>;
@@ -560,8 +560,6 @@ test('a goalie table that is not the complete regular-season table of the season
 const PAST = 'gl4i2lrcmfblkbwq';
 const savedGoaliePage = () => recorded('getPlayerStats-goalie-table');
 const savedSkaterPage = () => recorded('getPlayerStats-skater-table');
-/** the client, with Fantrax answering every request with `page` */
-const servingPage = (page: unknown) => createFantraxClient(serving(() => page));
 
 test("a saved goalie table page gives each goalie's games played", async () => {
     assert.deepEqual(await servingPage(savedGoaliePage()).goalieTable(PAST, 2026), [{ id: '02nom', gamesPlayed: 58 }, { id: '05o01', gamesPlayed: 0 }]);

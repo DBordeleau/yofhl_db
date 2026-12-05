@@ -33,9 +33,12 @@ export const serving = (answer: (request: FantraxRequest) => unknown): Fetcher =
     return body instanceof Response ? body : Response.json(body);
 };
 
+/** the Fantrax client, with Fantrax answering every request with `page` */
+export const servingPage = (page: unknown) => createFantraxClient(serving(() => page));
+
 /** the season sync's production goalie read (the Fantrax client's goalie table), with Fantrax answering every request with `page` */
 export const goalieTableServing = (page: unknown) => (leagueId: string, seasonYear: number) =>
-    createFantraxClient(serving(() => page)).goalieTable(leagueId, seasonYear);
+    servingPage(page).goalieTable(leagueId, seasonYear);
 
 /** the two franchises and the Fantrax team mapping of FAKE_FANTRAX's league */
 export const SEED = `
