@@ -1,15 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { compileAudioCues } from './audio-cues';
-import { parseScript } from './script';
-import { compile } from './timeline';
+import { episodeFrom } from './episode';
 import { createTransport } from './transport';
 
 const SCRIPT = '---\ntitle: Transport check\n---\nRON: The draft was Saturday, and we have the opening matchups to get through.\nDON (point): Yeah. Put the thing up. The other thing. With the kid.\nRON (deadpan): It is a keeper league.';
 
 const setup = () => {
-    const tl = compile(parseScript(SCRIPT));
-    return { tl, transport: createTransport(tl, compileAudioCues(tl)) };
+    const { timeline: tl, audioCues } = episodeFrom(SCRIPT);
+    return { tl, transport: createTransport(tl, audioCues) };
 };
 
 test('the intro runs at 1× at every speed', () => {
@@ -119,6 +117,20 @@ test('ticks fire the cues they pass, at the rate show time is moving', () => {
     const opening = intro.play(0);
     assert.equal(opening.rate, 1, 'the intro runs at 1× however fast the segment will be');
     assert.deepEqual(intro.tick(16).cues.map(cue => cue.id), ['sting']);
+});
+
+test('a tick landing on a cue fires it once; standing still, the next tick and a seek back across it fire nothing', () => {
+    const { timeline, audioCues } = episodeFrom('---\ntitle: Desk contact\n---\nRON (deadpan): You did.\n[don: pound-ready, 220ms]\n[don: pound, sfx: desk-pound, 480ms]\nDON (point): I looked at the rest!');
+    const contact = audioCues.find(cue => cue.id === 'desk-pound')!.t;
+    const transport = createTransport(timeline, audioCues);
+    transport.seek(contact - 1);
+    transport.play(0);
+    const landing = transport.tick(1);
+    assert.equal(landing.time, contact);
+    assert.deepEqual(landing.cues.filter(cue => cue.id === 'desk-pound').map(cue => cue.t), [contact]);
+    assert.deepEqual(transport.tick(1).cues, [], 'show time standing still fires nothing');
+    assert.ok(!transport.tick(2).cues.some(cue => cue.id === 'desk-pound'), 'the next tick starts after the cue it landed on');
+    assert.deepEqual(transport.seek(contact - 500).cues, [], 'a seek back across the cue is silent');
 });
 
 test('a stalled two-second tick fires only the last 120 ms × speed of cues', () => {
