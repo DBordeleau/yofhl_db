@@ -5,7 +5,7 @@ import test, { type TestContext } from 'node:test';
 import { eq } from 'drizzle-orm';
 import * as schema from '@/db/schema';
 import type { LeagueConfig } from './league-config';
-import { dataCopy, fixtureConfig, fixtureLegacy, seasonImportLeague } from './testing/season-import-league';
+import { dataCopy, fixtureConfig, fixtureLegacy, noSeasonCsvs, seasonImportLeague } from './testing/season-import-league';
 
 // The season import is all or nothing: it validates everything first, then writes in one transaction.
 // Each test runs the module's one call against the invented league in season-import-fixture/, changing a
@@ -103,9 +103,7 @@ test('validation: a player ID Fantrax did not wrap in asterisks stops the import
 test('validation: a data folder with no season CSVs and no Fantrax block to open is reported and nothing is written', async (t) => {
     const { run, everyRow } = await seasonImportLeague(t);
     const before = await everyRow();
-    const empty = dataCopy(t, (dir) => {
-        for (const file of ['Player Stats', 'Team Stats', 'Playoffs']) rmSync(path.join(dir, `2025-2026 ${file}.csv`));
-    });
+    const empty = noSeasonCsvs(t);
     // with its Fantrax block the season would be opened instead (season-import-open.test.ts)
     const noFantrax = fixtureConfig();
     delete noFantrax.seasons[2026].fantrax;

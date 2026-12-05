@@ -1,29 +1,14 @@
 import assert from 'node:assert/strict';
-import { rmSync } from 'node:fs';
-import path from 'node:path';
 import test, { type TestContext } from 'node:test';
 import { asc, eq } from 'drizzle-orm';
 import * as schema from '@/db/schema';
 import type { LeagueOptions } from '@/lib/testing/disposable-league';
-import type { LeagueConfig } from './league-config';
-import { dataCopy, fixtureConfig, seasonImportLeague } from './testing/season-import-league';
+import { noSeasonCsvs, seasonImportLeague, withLiveSeason } from './testing/season-import-league';
 
 // Opening the season being played: a season with a Fantrax block in the league configuration and no CSVs
 // is created by the season import with zeroed standings, ready for the season sync. Each test runs the
 // module's one call against the invented league in season-import-fixture/, with a loaded copy of its
 // configuration that adds a 2026–27 Fantrax block, or a copy of its data folder.
-
-// the fixture league with 2026–27 started on Fantrax: every franchise mapped, no CSVs yet
-function withLiveSeason(): LeagueConfig {
-    const config = fixtureConfig();
-    config.seasons[2027] = {
-        fantrax: {
-            league: 'fixtureleague002',
-            teams: { fxlive0000000001: 1, fxlive0000000002: 2, fxlive0000000003: 3, fxlive0000000004: 4, fxlive0000000005: 5, fxlive0000000006: 6 },
-        },
-    };
-    return config;
-}
 
 async function league(t: TestContext, options: LeagueOptions = {}) {
     const { db, run, everyRow } = await seasonImportLeague(t, { league: options, input: { config: withLiveSeason() } });
@@ -178,10 +163,7 @@ test('validation: a franchise mapped in the Fantrax block with no era for the se
 test('a CSV import of an opened season replaces what was written into it, as a season import always does', async (t) => {
     const { db, run, teamSeasons } = await league(t);
     // 2025–26 opened from its Fantrax block before its CSVs were exported
-    const noCsvs = dataCopy(t, (dir) => {
-        for (const file of ['Player Stats', 'Team Stats', 'Playoffs']) rmSync(path.join(dir, `2025-2026 ${file}.csv`));
-    });
-    const opening = await run({ dataDir: noCsvs });
+    const opening = await run({ dataDir: noSeasonCsvs(t) });
     assert.ok(opening.ok);
     assert.deepEqual([opening.seasons, opening.opened.map((s) => s.year)], [[], [2026, 2027]]);
     await syncWrites(db, 2026);

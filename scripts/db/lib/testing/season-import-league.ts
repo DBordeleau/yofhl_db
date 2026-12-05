@@ -14,7 +14,7 @@ import { importSeasons, readLegacySeeds, type LegacySeeds, type SeasonImportInpu
 // The season import seam builder: runs importSeasons over the invented league in season-import-fixture/, on a
 // disposable league. Every input a test doesn't name comes from the fixture.
 
-export const FIXTURE = path.join('scripts', 'db', 'lib', 'season-import-fixture');
+const FIXTURE = path.join('scripts', 'db', 'lib', 'season-import-fixture');
 
 /** A fresh copy of the fixture's league configuration, for a test to change. */
 export const fixtureConfig = (): LeagueConfig => loadLeagueConfig(path.join(FIXTURE, 'league.yml'));
@@ -27,9 +27,19 @@ export const fixtureLegacy = (): LegacySeeds =>
 export const fixtureGamesPlayed = (): GamesPlayedHistory => readGamesPlayedHistory(path.join(FIXTURE, 'games-played.json'));
 
 /** Stands in for the NHL lookups, so no test reaches the network. */
-export const draftFacts: DraftFactsLoader = async (pick) => ({ nhlId: 9000 + pick.overall, birthDate: '2004-06-01', draftedOn: pick.draftedOn, priorNhlGames: null });
+const draftFacts: DraftFactsLoader = async (pick) => ({ nhlId: 9000 + pick.overall, birthDate: '2004-06-01', draftedOn: pick.draftedOn, priorNhlGames: null });
 
 export type ImportInput = Partial<Omit<SeasonImportInput, 'db'>>;
+
+/** Every franchise of the fixture league mapped to a 2026–27 Fantrax team. */
+const EVERY_LIVE_TEAM = { fxlive0000000001: 1, fxlive0000000002: 2, fxlive0000000003: 3, fxlive0000000004: 4, fxlive0000000005: 5, fxlive0000000006: 6 };
+
+/** The fixture's league configuration with 2026–27 started on Fantrax, its block mapping `teams`, and no CSVs for it. */
+export function withLiveSeason(teams: Record<string, number> = EVERY_LIVE_TEAM): LeagueConfig {
+    const config = fixtureConfig();
+    config.seasons[2027] = { fantrax: { league: 'fixtureleague002', teams: { ...teams } } };
+    return config;
+}
 
 /** A copy of the fixture's data folder, changed by `change`, removed when the test ends. */
 export function dataCopy(t: TestContext, change: (dir: string) => void) {
@@ -39,6 +49,11 @@ export function dataCopy(t: TestContext, change: (dir: string) => void) {
     change(dir);
     return dir;
 }
+
+/** A copy of the fixture's data folder without 2025–26's season CSVs, removed when the test ends. */
+export const noSeasonCsvs = (t: TestContext) => dataCopy(t, (dir) => {
+    for (const file of ['Player Stats', 'Team Stats', 'Playoffs']) rmSync(path.join(dir, `2025-2026 ${file}.csv`));
+});
 
 export interface SeasonImportLeagueOptions {
     /** Options for the disposable league, such as SQL seeded before the import or the app's database. */
