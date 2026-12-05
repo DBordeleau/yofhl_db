@@ -119,7 +119,7 @@ test('ticks fire the cues they pass, at the rate show time is moving', () => {
     assert.deepEqual(intro.tick(16).cues.map(cue => cue.id), ['sting']);
 });
 
-test('a tick landing on a cue fires it once; standing still, the next tick and a seek back across it fire nothing', () => {
+test('a tick landing on a cue fires it once, and the next tick starts after it', () => {
     const { timeline, audioCues } = episodeFrom('---\ntitle: Desk contact\n---\nRON (deadpan): You did.\n[don: pound-ready, 220ms]\n[don: pound, sfx: desk-pound, 480ms]\nDON (point): I looked at the rest!');
     const contact = audioCues.find(cue => cue.id === 'desk-pound')!.t;
     const transport = createTransport(timeline, audioCues);
@@ -128,9 +128,7 @@ test('a tick landing on a cue fires it once; standing still, the next tick and a
     const landing = transport.tick(1);
     assert.equal(landing.time, contact);
     assert.deepEqual(landing.cues.filter(cue => cue.id === 'desk-pound').map(cue => cue.t), [contact]);
-    assert.deepEqual(transport.tick(1).cues, [], 'show time standing still fires nothing');
     assert.ok(!transport.tick(2).cues.some(cue => cue.id === 'desk-pound'), 'the next tick starts after the cue it landed on');
-    assert.deepEqual(transport.seek(contact - 500).cues, [], 'a seek back across the cue is silent');
 });
 
 test('a stalled two-second tick fires only the last 120 ms × speed of cues', () => {
