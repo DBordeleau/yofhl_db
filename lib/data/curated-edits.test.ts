@@ -4,7 +4,7 @@ import { sql } from 'drizzle-orm';
 import { disposableLeague } from '../testing/disposable-league';
 
 test('curated edits against disposable Postgres', async t => {
-    const { client } = await disposableLeague(t, { app: true, seed: `
+    const league = await disposableLeague(t, { app: true, nextCache: true, seed: `
         insert into league.seasons values (2020, '2019–20', 'cancelled'), (2025, '2024–25', 'complete'), (2026, '2025–26', 'complete');
         insert into league.franchises (id, display_name, first_season, folded_after_season) values (1, 'One', 2025, null), (2, 'Two', 2025, null), (3, 'Three', 2025, 2025);
         insert into league.team_seasons (id, season_year, franchise_id, name, fantrax_name, abbreviation, division, division_rank, wins, losses, ties, fpts_for, fpts_against, logo_url)
@@ -24,6 +24,7 @@ test('curated edits against disposable Postgres', async t => {
                (3, 2026, 'regular', 1, 'championship', 1, 3, 4, 50, 60, 4),
                (4, 2025, 'playoff', 1, 'consolation', 1, 2, 5, 80, 80, null), (5, 2025, 'playoff', 2, 'consolation', 1, 2, 5, 70, 75, 5);
     ` });
+    const { client } = league;
     const edits = await import('./curated-edits');
     const recorder = () => {
         const tags: string[] = [];
@@ -198,21 +199,26 @@ test('curated edits against disposable Postgres', async t => {
         await edits.saveMatchup(2026, 2, 'score', '', recorder());
     });
 
+    // a 2024–25 playoff game's curated edit, saved as the admin route, so the season page it expires reads fresh
+    const saveGame = async (id: number, winner: number | 'score', note: string) =>
+        (await league.runAsRoute('/admin', () => edits.saveMatchup(2025, id, winner, note))).result;
+    // the franchise the 2024–25 season page shows winning playoff game `id`: team season 5 is franchise 3
+    const { getSeasonDetail } = await import('./league');
     const winnerOf = async (id: number) =>
-        (await query<{ winner: number | null }>(`select winner_team_season_id as winner from league.matchups where id = ${id}`))[0].winner;
+        (await league.runAsRoute('/season/[year]', () => getSeasonDetail(2025))).result.games.find(game => game.id === id)!.winnerFranchiseId;
 
     await t.test('a playoff game the home team won on the score goes to the home team', async () => {
-        assert.deepEqual(await edits.saveMatchup(2025, 5, 'score', 'Checked', recorder()), { ok: true });
-        assert.equal(await winnerOf(5), 5);
-        await edits.saveMatchup(2025, 5, 'score', '', recorder());
+        assert.deepEqual(await saveGame(5, 'score', 'Checked'), { ok: true });
+        assert.equal(await winnerOf(5), 3);
+        await saveGame(5, 'score', '');
     });
 
     await t.test('a tied playoff game has no winner until bracket review names one', async () => {
-        assert.deepEqual(await edits.saveMatchup(2025, 4, 'score', 'Checked', recorder()), { ok: true });
+        assert.deepEqual(await saveGame(4, 'score', 'Checked'), { ok: true });
         assert.equal(await winnerOf(4), null, 'a tie has no winner');
-        await edits.saveMatchup(2025, 4, 3, 'Coin flip', recorder());
-        assert.equal(await winnerOf(4), 5, 'bracket review settles the tie');
-        await edits.saveMatchup(2025, 4, 'score', '', recorder());
+        await saveGame(4, 3, 'Coin flip');
+        assert.equal(await winnerOf(4), 3, 'bracket review settles the tie');
+        await saveGame(4, 'score', '');
         assert.equal(await winnerOf(4), null);
     });
 
