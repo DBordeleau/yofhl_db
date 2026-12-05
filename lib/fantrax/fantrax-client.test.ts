@@ -540,12 +540,57 @@ test('a skater table that is not the complete regular-season table of the season
         ...notTheTable('HOCKEY_GOALIE'),
         ['a missing category column', body => { body.responses[0].data.tableHeader.cells.pop(); return body; }, /Missing stat columns/],
         ['an invalid total', body => { body.responses[0].data.statsTable[0].cells[1].content = '1.5'; return body; }, /Invalid player category total/],
+        ['a played skater with no total', body => { body.responses[0].data.statsTable[0].cells[1].content = '-'; return body; }, /Incomplete categories for 02un4/],
+        ['another page', (body, page) => { body.responses[0].data.paginatedResultSet.pageNumber = page + 1; return body; }, /Unexpected Fantrax stats page/],
+        ['a player twice on one page', body => {
+            const [first, second] = body.responses[0].data.statsTable;
+            second.scorer.scorerId = first.scorer.scorerId;
+            return body;
+        }, /duplicate player in stats page/],
     ];
     for (const [what, edit, error] of invalid) await assert.rejects(skaterTable(edit).client.skaterTable(LIVE, 2027), error, what);
 });
 
 test('a goalie table that is not the complete regular-season table of the season asked for is rejected', async () => {
     for (const [what, edit, error] of notTheTable('HOCKEY_SKATING')) await assert.rejects(goalieTable(edit).client.goalieTable(LIVE, 2027), error, what);
+});
+
+// Saved pages of Fantrax's 2025–26 goalie and skater tables, each cut to two players: Andrei Vasilevskiy and Sebastian
+// Cossa, and Connor McDavid and Aleksander Barkov. Cossa and Barkov played no games. Games played is cell 8 of each.
+const PAST = 'gl4i2lrcmfblkbwq';
+const savedGoaliePage = () => recorded('getPlayerStats-goalie-table');
+const savedSkaterPage = () => recorded('getPlayerStats-skater-table');
+/** the client, with Fantrax answering every request with `page` */
+const servingPage = (page: unknown) => createFantraxClient(serving(() => page));
+
+test("a saved goalie table page gives each goalie's games played", async () => {
+    assert.deepEqual(await servingPage(savedGoaliePage()).goalieTable(PAST, 2026), [{ id: '02nom', gamesPlayed: 58 }, { id: '05o01', gamesPlayed: 0 }]);
+});
+
+test('a goalie row without a games played cell is rejected rather than read as none', async () => {
+    const cutShort = savedGoaliePage(); cutShort.responses[0].data.statsTable[1].cells = cutShort.responses[0].data.statsTable[1].cells.slice(0, 8);
+    const noContent = savedGoaliePage(); delete noContent.responses[0].data.statsTable[1].cells[8].content;
+    await assert.rejects(servingPage(cutShort).goalieTable(PAST, 2026), /^Error: Missing games played for 05o01, 2025-26 Reg Season - YTD$/);
+    await assert.rejects(servingPage(noContent).goalieTable(PAST, 2026), /^Error: Missing games played for 05o01, 2025-26 Reg Season - YTD$/);
+});
+
+test('an empty games played cell reads as no games played', async () => {
+    const empty = savedGoaliePage(); empty.responses[0].data.statsTable[0].cells[8].content = '';
+    assert.deepEqual(await servingPage(empty).goalieTable(PAST, 2026), [{ id: '02nom', gamesPlayed: 0 }, { id: '05o01', gamesPlayed: 0 }]);
+});
+
+test("a saved skater table page gives each skater's games played and skater categories", async () => {
+    assert.deepEqual(await servingPage(savedSkaterPage()).skaterTable(PAST, 2026), [
+        { id: '02un4', gamesPlayed: 82, categories: { goals: 48, assists: 90, shots: 306, hits: 40, blocks: 30 } },
+        { id: '02un7', gamesPlayed: 0, categories: null },
+    ]);
+    await assert.rejects(servingPage(savedSkaterPage()).skaterTable(PAST, 2027), /Unexpected Fantrax stats page for 2026-27/, "another season's page");
+});
+
+test('a skater row cut short before its games played cell is rejected rather than read as none', async () => {
+    const page = savedSkaterPage();
+    page.responses[0].data.statsTable[1].cells = page.responses[0].data.statsTable[1].cells.slice(0, 8);
+    await assert.rejects(servingPage(page).skaterTable(PAST, 2026), /^Error: Missing games played for 02un7, 2025-26 Reg Season - YTD$/);
 });
 
 test('directoryPlayer splits comma-separated positions and normalizes (N/A) NHL team sentinels', () => {
