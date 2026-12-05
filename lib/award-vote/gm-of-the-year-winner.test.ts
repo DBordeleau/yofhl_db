@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { AWARD_CATALOGUE, catalogueAward, findAward, type AwardDefinition } from '@/lib/awards';
-import { COMPLETE, completeFor, SEASON, votingLeague } from './testing/award-vote-league';
+import { COMPLETE, completeFor, scoredLeague, SEASON, type VotingLeague } from './testing/award-vote-league';
 
 /** the catalogue as it will be once the league owner releases GM of the Year */
 const RELEASED: readonly AwardDefinition[] = AWARD_CATALOGUE.map(award =>
@@ -18,21 +18,18 @@ const SHARED = {
     4: { ...COMPLETE, 'gm-of-the-year': ['12', '11', '13'] },
 };
 
-/** a voting league with every ballot submitted (by default franchise 1 wins GM of the Year alone) and scored */
-async function scoredLeague(t: Parameters<typeof votingLeague>[0], ballots: Record<number, ReturnType<typeof completeFor>> = {}) {
-    const harness = await votingLeague(t);
-    for (const franchise of [1, 2, 3, 4]) await harness.submitFor(franchise, ballots[franchise] ?? completeFor(franchise));
-    assert.deepEqual(await harness.score(), { ok: true });
+/** reads through the site's routes, GM of the Year's award page among them (complete ballots leave franchise 1 the lone winner) */
+async function readers(harness: VotingLeague) {
     const route = async <T>(path: string, fn: () => Promise<T>) => (await harness.league.runAsRoute(path, fn)).result;
     const { winners } = await import('@/lib/data/award-archive');
     /** GM of the Year's award page: each winner as [season, team, franchise, owner] */
     const awardPage = async () => (await route('/awards/[award]', () => winners(catalogueAward('gm-of-the-year'))))
         .map(winner => [winner.Year, winner.Winner, winner.TeamID, winner.Owner]);
-    return { ...harness, route, awardPage };
+    return { route, awardPage };
 }
 
 test("GM of the Year's award page lists each winning team season under its season identity and that season's owner, co-winners and all, once published", async t => {
-    const { awardPage, publish, league } = await scoredLeague(t, SHARED);
+    const { awardPage, publish, league } = await scoredLeague(t, { ballots: SHARED, readers });
     // franchise 1's owner the season before doesn't take the 2026–27 win
     await league.client.exec(`insert into league.owners (id, name) values (9, 'Earlier Owner'); update league.team_seasons set owner_id = 9 where id = 1;`);
     assert.deepEqual(await awardPage(), [], 'scored, not published');
@@ -43,7 +40,7 @@ test("GM of the Year's award page lists each winning team season under its seaso
 });
 
 test('lists of awards show GM of the Year only once it is released and one of its tallies is published', async t => {
-    const { route, publish } = await scoredLeague(t);
+    const { route, publish } = await scoredLeague(t, { readers });
     const { listed: listedAwards } = await import('@/lib/data/award-archive');
     const { searchPublicDirectory } = await import('@/lib/data/search');
     const { GET: list } = await import('@/app/api/awards/route');
@@ -72,7 +69,7 @@ test('lists of awards show GM of the Year only once it is released and one of it
 });
 
 test("GM of the Year's page finds its winners by any spelling of its name the catalogue knows", async t => {
-    const { route, publish } = await scoredLeague(t);
+    const { route, publish } = await scoredLeague(t, { readers });
     const { winners } = await import('@/lib/data/award-archive');
     assert.deepEqual((await publish()).result, { ok: true });
     for (const name of ['GM of the Year', 'gm of the year', 'gm-of-the-year']) {
@@ -82,7 +79,7 @@ test("GM of the Year's page finds its winners by any spelling of its name the ca
 });
 
 test("a GM of the Year win is in the winning franchise's trophy case once it is released", async t => {
-    const { route, publish } = await scoredLeague(t, SHARED);
+    const { route, publish } = await scoredLeague(t, { ballots: SHARED, readers });
     const { franchiseHonors } = await import('@/lib/data/award-archive');
     /** franchise `id`'s trophy case: its voted team awards as [award, seasons] */
     const trophyCase = async (id: number, catalogue?: readonly AwardDefinition[]) =>

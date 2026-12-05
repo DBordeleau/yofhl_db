@@ -4,10 +4,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { BallotRankings } from './model';
 import { findAward } from '@/lib/awards';
-import { COMPLETE, completeFor, FRANCHISES, lockInHours, SEASON, votingLeague, type AwardVoteLeague } from './testing/award-vote-league';
+import { COMPLETE, completeFor, FRANCHISES, lockInHours, scoredLeague, SEASON, votingLeague, type AwardVoteLeague } from './testing/award-vote-league';
 
 /** franchises 2 and 4's ballot: s2 above s1 for the Wayne Gretzky Award, leaving the two level */
 const S2_FIRST: BallotRankings = completeFor(2, { ...COMPLETE, 'wayne-gretzky': ['s2', 's1', 's3', 's4', 's5'] });
+
+/** every franchise's ballot: franchises 2 and 4 put s2 first, franchises 1 and 3 submit the complete ballot */
+const BALLOTS = { 2: completeFor(2, S2_FIRST), 4: completeFor(4, S2_FIRST) };
 
 /** an award page's winners from the award archive, as [season, winner, player, team] by player, read through the page's cache */
 async function awardPages({ league }: AwardVoteLeague) {
@@ -18,20 +21,10 @@ async function awardPages({ league }: AwardVoteLeague) {
             .map(winner => [winner.Year, winner.Winner, winner.PlayerID, winner.Team ?? null]);
     };
 }
-
-/** a league with every franchise's ballot submitted and scored */
-async function scoredLeague(t: Parameters<typeof votingLeague>[0], options: Parameters<typeof votingLeague>[1] = {}) {
-    const harness = await votingLeague(t, options);
-    await harness.submitFor(1, completeFor(1));
-    await harness.submitFor(2, completeFor(2, S2_FIRST));
-    await harness.submitFor(3, completeFor(3));
-    await harness.submitFor(4, completeFor(4, S2_FIRST));
-    assert.deepEqual(await harness.score(), { ok: true });
-    return { ...harness, awardPage: await awardPages(harness) };
-}
+const readers = async (harness: AwardVoteLeague) => ({ awardPage: await awardPages(harness) });
 
 test('publishing writes every award\'s place-one candidates into the archive, co-winners and all, and the award pages show them', async t => {
-    const { publish, awardPage, admin } = await scoredLeague(t);
+    const { publish, awardPage, admin } = await scoredLeague(t, { ballots: BALLOTS, readers });
     // read before publishing, so the pages are cached without the winners
     assert.deepEqual(await awardPage('Wayne Gretzky Award'), []);
 
@@ -55,6 +48,7 @@ test('publishing writes every award\'s place-one candidates into the archive, co
 
 test('a winner dropped before the season ended is credited to the franchise that dropped them, and hand-entered winners are replaced', async t => {
     const { publish, awardPage } = await scoredLeague(t, {
+        ballots: BALLOTS, readers,
         arrange: async ({ endedSeasonWith, dropped }) => {
             // d1 ended the season a free agent, dropped by franchise 2 in October
             await endedSeasonWith('d1', null);
@@ -111,7 +105,7 @@ test('publishing is refused while no ballot counts, so the award vote has no tal
 });
 
 test('once published, no write is accepted for the season, and its snapshot, tallies and winners stay as published', async t => {
-    const { publish, act, vote, signInAs, saveDraft, submit, admin, tallies, awardPage } = await scoredLeague(t);
+    const { publish, act, vote, signInAs, saveDraft, submit, admin, tallies, awardPage } = await scoredLeague(t, { ballots: BALLOTS, readers });
     assert.deepEqual((await publish()).result, { ok: true });
     const before = { preview: await admin(), tallies: await tallies(), page: await awardPage('Wayne Gretzky Award') };
 
@@ -137,7 +131,7 @@ test('once published, no write is accepted for the season, and its snapshot, tal
 });
 
 test('the hand-entry awards editor is read-only and refused for a season whose award vote is published, and other seasons are unchanged', async t => {
-    const { publish, awardPage, league } = await scoredLeague(t);
+    const { publish, awardPage, league } = await scoredLeague(t, { ballots: BALLOTS, readers });
     const { saveAwards } = await import('@/lib/data/curated-edits');
     const { getSeasonAdmin } = await import('@/lib/admin/data');
     const tags: string[] = [];
@@ -160,7 +154,7 @@ test('the hand-entry awards editor is read-only and refused for a season whose a
 });
 
 test('if refreshing the archive fails after publishing, the admin refreshes it again, and only for a published award vote', async t => {
-    const { vote, league, publish, admin } = await scoredLeague(t);
+    const { vote, league, publish, admin } = await scoredLeague(t, { ballots: BALLOTS, readers });
     const refreshArchive = () => league.runAsRoute('/admin/seasons/[year]', () => vote.refreshArchive({ seasonYear: SEASON }));
     const careerAwards = async () => (await league.client.query<{ awards: number }>(
         `select awards from league.player_careers where player_id = 's1'`)).rows[0]?.awards;

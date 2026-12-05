@@ -2,6 +2,7 @@
 // in-memory Fantrax, the NHL module's in-memory adapter (lib/nhl/memory-nhl.ts) and a fake clock. Tests arrange what
 // Fantrax says through the helpers below (or `fantrax` directly), what the NHL knows through `nhl.knows`, arrange the
 // archive with the roster helpers, and read results through the module.
+import assert from 'node:assert/strict';
 import type { TestContext } from 'node:test';
 import { createMemoryIdentity, createMemoryRequest, createMemoryStorage } from '@/lib/owner/memory-ports';
 import { disposableLeague } from '@/lib/testing/disposable-league';
@@ -348,3 +349,20 @@ export const playerTally = (tallies: AwardTally[], award: PlayerAwardId) =>
  */
 export const completeFor = (franchise: number, rankings: BallotRankings = COMPLETE): BallotRankings =>
     ({ ...rankings, 'gm-of-the-year': FRANCHISES.filter(id => id !== franchise).map(id => String(10 + id)) });
+
+export type VotingLeague = Awaited<ReturnType<typeof votingLeague>>;
+
+/**
+ * A voting league with every franchise's ballot submitted and scored. Franchise N submits `ballots[N]`, by default
+ * `completeFor(N)`. `readers` builds the award page readers the test reads through, and the other options go to
+ * `votingLeague`.
+ */
+export async function scoredLeague<Readers extends object>(t: TestContext, options: Parameters<typeof votingLeague>[1] & {
+    ballots?: Record<number, BallotRankings>; readers: (harness: VotingLeague) => Promise<Readers>;
+}) {
+    const { ballots = {}, readers, ...voting } = options;
+    const harness = await votingLeague(t, voting);
+    for (const franchise of FRANCHISES) await harness.submitFor(franchise, ballots[franchise] ?? completeFor(franchise));
+    assert.deepEqual(await harness.score(), { ok: true });
+    return { ...harness, ...await readers(harness) };
+}
