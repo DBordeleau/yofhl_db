@@ -1,25 +1,22 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { findByDateSeasonCode, loadRangedGoalies, loadRangedPoints, loadRangedPointsPage, loadRangedSkaterPage, loadRangedSkaters } from './ranged-stats';
-import type { Fetcher } from './leaders';
+import { recorded, serving } from './testing/fake-fantrax';
 
 // Recorded signed-out answers to ranged getPlayerStats requests against the 2026-27 league (lib/fantrax/fixtures),
 // read with Fantrax's page size of 20 that recorded them. `ranged-goalies-save-percentage` is the 2025-26 league's
 // goalie table, which scores OL+ShL and SV% where the 2026-27 league scores GA and SV.
-const recorded = (name: string) => JSON.parse(readFileSync(new URL(`./fixtures/getPlayerStats-${name}.json`, import.meta.url), 'utf8'));
 
 /** serves the recorded pages by requested page number, as a table of only those pages; `requests` collects what was sent */
 function fantrax(...names: string[]) {
-    const pages = names.map(recorded);
+    const pages = names.map(name => recorded(`getPlayerStats-${name}`));
     const total = pages.reduce((sum, page) => sum + page.responses[0].data.statsTable.length, 0);
     for (const page of pages) Object.assign(page.responses[0].data.paginatedResultSet, { totalNumResults: total, totalNumPages: pages.length });
     const requests: Record<string, unknown>[] = [];
-    const fetcher: Fetcher = async (_url, init) => {
-        const data = JSON.parse(init!.body as string).msgs[0].data;
-        requests.push(data);
-        return Response.json(pages[Number(data.pageNumber) - 1]);
-    };
+    const fetcher = serving(({ data }) => {
+        requests.push(data!);
+        return pages[Number(data!.pageNumber) - 1];
+    });
     return { fetcher, requests };
 }
 

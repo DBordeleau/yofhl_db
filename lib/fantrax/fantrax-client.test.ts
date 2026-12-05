@@ -1,37 +1,33 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { seasonDates } from '@/lib/award-vote/season-dates';
 import { createFantraxClient, directoryPlayer, readCore } from './fantrax-client';
+import { recorded, serving } from './testing/fake-fantrax';
 
-// Recorded Fantrax responses (lib/fantrax/fixtures), served by endpoint. `edit` changes one response for a test.
-const recorded = (name: string) => JSON.parse(readFileSync(new URL(`./fixtures/${name}.json`, import.meta.url), 'utf8'));
 // A recorded response body, as parsed JSON. Edits that reach into it name the part they change.
 type RecordedBody = Record<string, unknown>;
 type RecordedScores = { matchups: { away: { score: number | null }; home: { teamId: string } }[] };
+// Recorded Fantrax responses (lib/fantrax/fixtures), served by endpoint. `edit` changes one response for a test.
 function fantrax(edit: Record<string, (body: RecordedBody) => unknown> = {}) {
-    return createFantraxClient(async (input, init) => {
-        const url = new URL(input);
-        const endpoint = url.pathname.split('/').pop()!;
+    return createFantraxClient(serving(({ endpoint, query, method, data: request }) => {
         let body;
         if (endpoint === 'req') {
-            const { method, data: request } = JSON.parse(String(init?.body)).msgs[0];
             if (method === 'getStandings') {
                 body = (edit.getStandingsTable ?? (value => value))(recorded('getStandingsTable'));
             } else {
                 // The player stats table echoes the filter it was asked for.
                 body = recorded('getPlayerStats');
-                body.responses[0].data.displayedStatusOrTeam = request.statusOrTeamFilter;
+                body.responses[0].data.displayedStatusOrTeam = request!.statusOrTeamFilter;
                 body = (edit.getPlayerStats ?? (value => value))(body);
             }
         } else {
             // a past day's rosters are one recorded day (period 20), whichever day is asked for
-            const name = endpoint === 'getMatchupScores' ? `getMatchupScores-${url.searchParams.get('period')}`
-                : endpoint === 'getTeamRosters' && url.searchParams.has('period') ? 'getTeamRosters-20' : endpoint;
+            const name = endpoint === 'getMatchupScores' ? `getMatchupScores-${query.get('period')}`
+                : endpoint === 'getTeamRosters' && query.has('period') ? 'getTeamRosters-20' : endpoint;
             body = (edit[endpoint] ?? (value => value))(recorded(name));
         }
-        return Response.json(body);
-    });
+        return body;
+    }));
 }
 const LEAGUE = 'league27';
 // Between weeks 2 and 3: week 1 is past its correction window and week 3 hasn't started.
@@ -214,7 +210,7 @@ type RecordedStats = { responses: { data: { displayedSortReversed: boolean; disp
 type TableEdits = { rows?: (rows: RecordedRow[]) => RecordedRow[]; page?: (body: RecordedStats, page: number) => unknown; taken?: (body: RecordedStats) => unknown };
 const LIVE = 'rf5o9cu2mutybszr';
 function playerTable(edit: TableEdits = {}) {
-    const requests: { statusOrTeamFilter: string; pageNumber: string }[] = [];
+    const requests: Record<string, unknown>[] = [];
     const first = recorded('getPlayerStats-first') as RecordedStats;
     const last = recorded('getPlayerStats-last') as RecordedStats;
     const total = first.responses[0].data.paginatedResultSet.totalNumResults;
@@ -223,18 +219,17 @@ function playerTable(edit: TableEdits = {}) {
     const filler = Array.from({ length: total - top.length - tail.length }, (_, index) =>
         ({ ...structuredClone(nobody), scorer: { ...nobody.scorer, scorerId: `zero${index}`, name: `Zero ${index}` } }));
     const rows = (edit.rows ?? (value => value))([...top, ...filler, ...tail]);
-    const client = createFantraxClient(async (_input, init) => {
-        const { data: request } = JSON.parse(String(init?.body)).msgs[0];
-        requests.push(request);
-        if (request.statusOrTeamFilter === 'ALL_TAKEN') return Response.json((edit.taken ?? (value => value))(recorded('getPlayerStats-taken')));
-        const page = Number(request.pageNumber);
-        const limit = Number(request.maxResultsPerPage);
+    const client = createFantraxClient(serving(({ data: request }) => {
+        requests.push(request!);
+        if (request!.statusOrTeamFilter === 'ALL_TAKEN') return (edit.taken ?? (value => value))(recorded('getPlayerStats-taken'));
+        const page = Number(request!.pageNumber);
+        const limit = Number(request!.maxResultsPerPage);
         const body = structuredClone(first);
         const data = body.responses[0].data;
         data.paginatedResultSet = { pageNumber: page, maxResultsPerPage: limit, totalNumResults: rows.length, totalNumPages: Math.ceil(rows.length / limit) };
         data.statsTable = rows.slice((page - 1) * limit, page * limit);
-        return Response.json((edit.page ?? (value => value))(body, page));
-    });
+        return (edit.page ?? (value => value))(body, page);
+    }));
     return { client, requests };
 }
 
@@ -308,18 +303,17 @@ const GOALIES: [string, string[]][] = [
     ['0efgh', ['0', '0', '0', '.000', '0']], // no games played yet
 ];
 function positionTable(group: string, columns: string[], rows: [string, string[]][], edit: PageEdit = body => body) {
-    const requests: Record<string, string>[] = [];
-    const client = createFantraxClient(async (_input, init) => {
-        const { data: request } = JSON.parse(String(init?.body)).msgs[0];
-        requests.push(request);
-        const page = Number(request.pageNumber);
-        return Response.json(edit({ responses: [{ data: positionPage(group, columns, rows, page, 2) }] }, page));
-    });
+    const requests: Record<string, unknown>[] = [];
+    const client = createFantraxClient(serving(({ data: request }) => {
+        requests.push(request!);
+        const page = Number(request!.pageNumber);
+        return edit({ responses: [{ data: positionPage(group, columns, rows, page, 2) }] }, page);
+    }));
     return { client, requests };
 }
 const skaterTable = (edit?: PageEdit) => positionTable('HOCKEY_SKATING', SKATER_COLUMNS, SKATERS, edit);
 const goalieTable = (edit?: PageEdit) => positionTable('HOCKEY_GOALIE', GOALIE_COLUMNS, GOALIES, edit);
-const pagesAsked = (requests: Record<string, string>[]) =>
+const pagesAsked = (requests: Record<string, unknown>[]) =>
     requests.map(request => [request.positionOrGroup, request.statusOrTeamFilter, request.pageNumber, request.seasonOrProjection]);
 
 test('the skater table gives every skater across its pages, with games played and skater categories for those who have played', async () => {

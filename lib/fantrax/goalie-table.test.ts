@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { loadGoalieTable } from './goalie-table';
+import { recorded, serving as fantraxServing } from './testing/fake-fantrax';
 
 // A saved page of Fantrax's 2025–26 goalie table, cut to two goalies: Andrei Vasilevskiy and Sebastian Cossa, who
 // played no games.
-const savedPage = () => JSON.parse(readFileSync(new URL('./fixtures/getPlayerStats-goalie-table.json', import.meta.url), 'utf8'));
-const serving = (page: unknown) => ({ fetcher: async () => Response.json(page) });
+const savedPage = () => recorded('getPlayerStats-goalie-table');
+const serving = (page: unknown) => ({ fetcher: fantraxServing(() => page) });
 
 test("a saved goalie table page gives each goalie's games played", async () => {
     assert.deepEqual(await loadGoalieTable('gl4i2lrcmfblkbwq', 2026, serving(savedPage())), {

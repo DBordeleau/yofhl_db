@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { loadSkaterTable, parseCategoryPage } from './skater-table';
+import { recorded, serving } from './testing/fake-fantrax';
 
 // One page of Fantrax's skater table, as the record book's category export and the season sync read it.
 function page() {
@@ -40,24 +40,24 @@ test('category imports reject the wrong season, missing stats, invalid totals an
 
 // A saved page of Fantrax's 2025–26 skater table, cut to two skaters: Connor McDavid and Aleksander Barkov, who
 // played no games.
-const savedPage = () => Response.json(JSON.parse(readFileSync(new URL('./fixtures/getPlayerStats-skater-table.json', import.meta.url), 'utf8')));
+const savedPage = serving(() => recorded('getPlayerStats-skater-table'));
 
 test("a saved skater table page gives each skater's games played and skater categories", async () => {
-    assert.deepEqual(await loadSkaterTable('gl4i2lrcmfblkbwq', 2026, { fetcher: async () => savedPage() }), {
+    assert.deepEqual(await loadSkaterTable('gl4i2lrcmfblkbwq', 2026, { fetcher: savedPage }), {
         seasonCode: 'SEASON_31l_YEAR_TO_DATE',
         skaters: [
             { id: '02un4', gamesPlayed: 82, categories: { goals: 48, assists: 90, shots: 306, hits: 40, blocks: 30 } },
             { id: '02un7', gamesPlayed: 0, categories: null },
         ],
     });
-    await assert.rejects(loadSkaterTable('gl4i2lrcmfblkbwq', 2027, { fetcher: async () => savedPage() }), /Unexpected Fantrax stats page for 2026-27/,
+    await assert.rejects(loadSkaterTable('gl4i2lrcmfblkbwq', 2027, { fetcher: savedPage }), /Unexpected Fantrax stats page for 2026-27/,
         "another season's page");
 });
 
 test('a skater row cut short before its games played cell is rejected rather than read as none', async () => {
     // games played is cell 8 of the saved page
-    const page = JSON.parse(readFileSync(new URL('./fixtures/getPlayerStats-skater-table.json', import.meta.url), 'utf8'));
+    const page = recorded('getPlayerStats-skater-table');
     page.responses[0].data.statsTable[1].cells = page.responses[0].data.statsTable[1].cells.slice(0, 8);
-    await assert.rejects(loadSkaterTable('gl4i2lrcmfblkbwq', 2026, { fetcher: async () => Response.json(page) }),
+    await assert.rejects(loadSkaterTable('gl4i2lrcmfblkbwq', 2026, { fetcher: serving(() => page) }),
         /^Error: Missing games played for 02un7, 2025-26 Reg Season - YTD$/);
 });
