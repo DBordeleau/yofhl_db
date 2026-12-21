@@ -49,7 +49,7 @@ export function cellCount(content: string | undefined, what: string): number | n
  * One page of the group's table, or a rejection when it is not page `pageNumber` of `year`'s regular-season table for
  * the group, or a row has no games played cell.
  */
-export function parsePositionPage(value: unknown, year: number, pageNumber: number, group: PositionGroup): PositionPage {
+function parsePositionPage(value: unknown, year: number, pageNumber: number, group: PositionGroup): PositionPage {
     const data = value as RawPage;
     const name = fantraxSeasonName(year);
     if (data?.displayedView !== 'STATS' || data.displayedPosOrGroup !== group || data.displayedStatusOrTeam !== 'ALL' ||
