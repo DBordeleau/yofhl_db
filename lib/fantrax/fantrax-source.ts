@@ -1,6 +1,6 @@
 // The production live season source: Fantrax over HTTP, the saved snapshot (league.fantrax_snapshots), manual
 // final weeks and Next's caches. The live season's Fantrax league comes from league.fantrax_teams: its latest
-// season year. Evening jobs refresh the caches; their 24-hour expiry remains a fallback if a job is missed.
+// season year. Scheduled jobs refresh the caches; their 24-hour expiry remains a fallback if a job is missed.
 import { sql } from 'drizzle-orm';
 import { revalidateTag, unstable_cache } from 'next/cache';
 import { cache } from 'react';

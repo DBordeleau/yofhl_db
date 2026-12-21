@@ -12,8 +12,8 @@
     { "path": "/api/cron/fantrax?slot=01:00", "schedule": "0 1 * * *" },
     { "path": "/api/cron/fantrax?slot=02:00", "schedule": "0 2 * * *" },
     { "path": "/api/cron/fantrax?slot=03:00", "schedule": "0 3 * * *" },
-    { "path": "/api/cron/fantrax?slot=03:30", "schedule": "30 3 * * *" },
-    { "path": "/api/cron/fantrax?slot=04:30", "schedule": "30 4 * * *" },
+    { "path": "/api/cron/fantrax?slot=04:00", "schedule": "0 4 * * *" },
+    { "path": "/api/cron/fantrax?slot=09:00", "schedule": "0 9 * * *" },
     { "path": "/api/cron/season-sync", "schedule": "0 11 * * *" }
   ]
 }

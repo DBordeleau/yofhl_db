@@ -24,7 +24,7 @@ export async function GET(request: Request) {
     const report = { scheduled, refresh: refresh.outcome, fetchedAt: 'fetchedAt' in refresh ? refresh.fetchedAt : undefined };
     // Pick'em settles after every refresh outcome, frozen season included: locks and correction windows pass on the
     // clock, and settle stops on its own once the season's Pick'em is complete. A published capture stays
-    // published; a settle failure is reported without undoing it, and the next evening's run catches up.
+    // published; a settle failure is reported without undoing it, and the next run catches up.
     try {
         await pickem.settle({ now: Date.now() });
     } catch (error) {
