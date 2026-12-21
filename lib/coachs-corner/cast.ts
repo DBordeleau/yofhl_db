@@ -29,6 +29,7 @@ export const WARDROBES: Wardrobe[] = [
     { id: 'remembrance-2026', host: 'don', prefix: 'remembrance-' },
     { id: 'alternate-suit-4', host: 'don', prefix: 'alternate-4-' },
     { id: 'alternate-suit-5', host: 'don', prefix: 'alternate-5-' },
+    { id: 'christmas-2026', host: 'don', prefix: 'christmas-' },
     { id: 'normal', host: 'ron', prefix: '' },
 ];
 

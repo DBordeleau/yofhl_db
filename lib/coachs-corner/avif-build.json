@@ -733,6 +733,186 @@
       "height": 1254,
       "outputHash": "2c24a8c6fdfb8dfab0d1e11bfd849324b9abcea763eb5f5008b7c72a4e9a0fc8"
     },
+    "robots-v2/don-christmas-angry-talk-640.avif": {
+      "inputHash": "157bc718ae9e3766479673f29da10c3b99d0c8bbfc110ab8eb381ee6d3d12b40",
+      "width": 640,
+      "height": 640,
+      "outputHash": "9d123a7a65a3fdd4a5e62678aef8c0991ef7e717fd549c5d29c18abe9c1f97d4"
+    },
+    "robots-v2/don-christmas-angry-talk.avif": {
+      "inputHash": "157bc718ae9e3766479673f29da10c3b99d0c8bbfc110ab8eb381ee6d3d12b40",
+      "width": 1254,
+      "height": 1254,
+      "outputHash": "a6cd28db8e1eb83c6cb36808636fe183c64f7a753da03902be677f7e9a53b11e"
+    },
+    "robots-v2/don-christmas-default-640.avif": {
+      "inputHash": "7b967f419268fa930bd387a9ec14038e050847655ca6b8813cddab7f0553d3ad",
+      "width": 640,
+      "height": 640,
+      "outputHash": "177c088ea52ae5a656fbb1e03e6fabda77d01e46ce1361f7cabc6d8d227e2d33"
+    },
+    "robots-v2/don-christmas-default.avif": {
+      "inputHash": "7b967f419268fa930bd387a9ec14038e050847655ca6b8813cddab7f0553d3ad",
+      "width": 1254,
+      "height": 1254,
+      "outputHash": "99400e411019aa8eb85aa46b0d428bc0eda32767b997e433c169a04e8c14b81d"
+    },
+    "robots-v2/don-christmas-desk-pound-640.avif": {
+      "inputHash": "01d03822a65394181916317b611e5f59e84533d99ad3f328d027a1325383394f",
+      "width": 640,
+      "height": 640,
+      "outputHash": "8fac073b1e0c90750b2f2263c247fb24f1e6a4ac6658f36f39c21747597573f6"
+    },
+    "robots-v2/don-christmas-desk-pound-ready-640.avif": {
+      "inputHash": "14855ce8ffcddfb6496a660d8b45322f2a5d616d2f0c0c5afe7a1dbb658581ae",
+      "width": 640,
+      "height": 640,
+      "outputHash": "27b21468fe94a51cb9b68798430d8cac70d399472e3b2e9eecaad6dfd750f5a9"
+    },
+    "robots-v2/don-christmas-desk-pound-ready.avif": {
+      "inputHash": "14855ce8ffcddfb6496a660d8b45322f2a5d616d2f0c0c5afe7a1dbb658581ae",
+      "width": 1254,
+      "height": 1254,
+      "outputHash": "92c657e920e27f00f4cd93d4be2082c1373fa4988be91b51cec210eaa8521788"
+    },
+    "robots-v2/don-christmas-desk-pound.avif": {
+      "inputHash": "01d03822a65394181916317b611e5f59e84533d99ad3f328d027a1325383394f",
+      "width": 1254,
+      "height": 1254,
+      "outputHash": "978db55b4d9b414243a3fe951e8b74b41327881c7d4d0c6dd92bcd611bc9040f"
+    },
+    "robots-v2/don-christmas-lean-camera-640.avif": {
+      "inputHash": "31cb1e02595a90d15e9c917355ad9be2fd5b25272ead11b111eb88d80fa40566",
+      "width": 640,
+      "height": 640,
+      "outputHash": "49ad41485715133a1f1dd318b8ca7404c6a9dcc75871a026955de7892b9b284a"
+    },
+    "robots-v2/don-christmas-lean-camera.avif": {
+      "inputHash": "31cb1e02595a90d15e9c917355ad9be2fd5b25272ead11b111eb88d80fa40566",
+      "width": 1254,
+      "height": 1254,
+      "outputHash": "3ed58da7d124298b514b9c87dc6a1e54ed82a1ed923aaa2544569453642f2e7f"
+    },
+    "robots-v2/don-christmas-mic-remove-640.avif": {
+      "inputHash": "a0b6af9a6d27864b6f036b38b440194f8298a8cde5e8e0de7bb1712644f5a1cd",
+      "width": 640,
+      "height": 640,
+      "outputHash": "71ae8340dd02a7eb54d2eaa06842bb1d79f205b323d6d019879f6fcd623bfe9a"
+    },
+    "robots-v2/don-christmas-mic-remove.avif": {
+      "inputHash": "a0b6af9a6d27864b6f036b38b440194f8298a8cde5e8e0de7bb1712644f5a1cd",
+      "width": 1254,
+      "height": 1254,
+      "outputHash": "75102f08fab8b5260d1996ece2c7b8430aef2c919dab11f78a6587742619baba"
+    },
+    "robots-v2/don-christmas-pause-640.avif": {
+      "inputHash": "1b2b7d54b2d5b3fdb6f938f7fc6b663c9acfd4e41d361364d0ab1a5defca51c1",
+      "width": 640,
+      "height": 640,
+      "outputHash": "5902e1e23199d61bb11e8cb157ca14f37471e3dbad1ff01f2e99f580eef32941"
+    },
+    "robots-v2/don-christmas-pause.avif": {
+      "inputHash": "1b2b7d54b2d5b3fdb6f938f7fc6b663c9acfd4e41d361364d0ab1a5defca51c1",
+      "width": 1254,
+      "height": 1254,
+      "outputHash": "e1e3694ab5e78d56e5d456500890ff6b6a386f66acfcdfc51ee6f585fdefecc9"
+    },
+    "robots-v2/don-christmas-point-640.avif": {
+      "inputHash": "6d9b1fdab8d0dd7a43ce22b87d730b89fdd6da1910ec4f988e7bbda02346430f",
+      "width": 640,
+      "height": 640,
+      "outputHash": "3fb9b0fd7b7360e7b9beeb2d372a2e9c8a5d01833b5cd7bc6dc1949fb72d7c78"
+    },
+    "robots-v2/don-christmas-point-talk-640.avif": {
+      "inputHash": "1bdb107d3f602e8ef04ada3e036bb698dc8b87bb1c629ecf7c6472a9c874d0a3",
+      "width": 640,
+      "height": 640,
+      "outputHash": "cd5afd9fc31119ae6b7d5246de9828dc6b85ce6bcdce25894954d6d81f062f1d"
+    },
+    "robots-v2/don-christmas-point-talk.avif": {
+      "inputHash": "1bdb107d3f602e8ef04ada3e036bb698dc8b87bb1c629ecf7c6472a9c874d0a3",
+      "width": 1254,
+      "height": 1254,
+      "outputHash": "da2612f6432f484b047bf0358ebad627ccb014ea09fd5a08de48da3edc462c1b"
+    },
+    "robots-v2/don-christmas-point.avif": {
+      "inputHash": "6d9b1fdab8d0dd7a43ce22b87d730b89fdd6da1910ec4f988e7bbda02346430f",
+      "width": 1254,
+      "height": 1254,
+      "outputHash": "6b83222239fc28d740d8936c7294eb5ec441cde655c4ab187fb78dd3bedd4a11"
+    },
+    "robots-v2/don-christmas-stare-640.avif": {
+      "inputHash": "f62df0455dd16042e9d358d705430eee8443e176ac8a671f64ecee433fdf2b5d",
+      "width": 640,
+      "height": 640,
+      "outputHash": "54961771103450e27178a1ef4e9a3011371319ba1f2f679384283f83e82cea94"
+    },
+    "robots-v2/don-christmas-stare.avif": {
+      "inputHash": "f62df0455dd16042e9d358d705430eee8443e176ac8a671f64ecee433fdf2b5d",
+      "width": 1254,
+      "height": 1254,
+      "outputHash": "6faa15f1da92654ed19e7cb2b9e08495ce2c411b1b43d18824b2464bff1e89c1"
+    },
+    "robots-v2/don-christmas-surprised-640.avif": {
+      "inputHash": "78b76e2f87ebdb21282108303c2e2cb83653366ca98c816afdb11564986f336a",
+      "width": 640,
+      "height": 640,
+      "outputHash": "2ddb6dae33ef7ac6b5b1bd1546ddd2c677eb40189f8574a330fecfcd799f4cc9"
+    },
+    "robots-v2/don-christmas-surprised.avif": {
+      "inputHash": "78b76e2f87ebdb21282108303c2e2cb83653366ca98c816afdb11564986f336a",
+      "width": 1254,
+      "height": 1254,
+      "outputHash": "65bb58a58e60e25a4e214b5671c386aa6ce66f5135833677be7332ed667d20d1"
+    },
+    "robots-v2/don-christmas-talk-640.avif": {
+      "inputHash": "9771263cea7ea930da10fc320246f032b32c1e6559bdedaa3590c59c95938145",
+      "width": 640,
+      "height": 640,
+      "outputHash": "c9e427f99ef8507ee57b9f6b12bb6a5c6295abdfa79f5fe8ce3b6758d61b662b"
+    },
+    "robots-v2/don-christmas-talk.avif": {
+      "inputHash": "9771263cea7ea930da10fc320246f032b32c1e6559bdedaa3590c59c95938145",
+      "width": 1254,
+      "height": 1254,
+      "outputHash": "c9b8e10cb77d2dbe2e2063eae4b9d61b38006f17215558a4405c09bb61237e57"
+    },
+    "robots-v2/don-christmas-thumbs-up-640.avif": {
+      "inputHash": "d93370ab254c56dd5fbd947ea525f1b51ce6ccd1c080adbd04925e01122d1747",
+      "width": 640,
+      "height": 640,
+      "outputHash": "bd446f0dfda47861b9e92ffbdd136f582d14ee0e169b7861c970710aa5bd4cc2"
+    },
+    "robots-v2/don-christmas-thumbs-up-talk-640.avif": {
+      "inputHash": "6afcfea63a3a71a794fb6427623f7b4bee329bcfa3192c5a83e02c92dfe7d009",
+      "width": 640,
+      "height": 640,
+      "outputHash": "f798a122bccaec30ad67067b6311ce8809d4d3d79d07085b6ecf07cd80d1bb4c"
+    },
+    "robots-v2/don-christmas-thumbs-up-talk.avif": {
+      "inputHash": "6afcfea63a3a71a794fb6427623f7b4bee329bcfa3192c5a83e02c92dfe7d009",
+      "width": 1254,
+      "height": 1254,
+      "outputHash": "5838c75a65d2cc1f83f239648728124277abc3c82f70cc983b300c2aa90f5126"
+    },
+    "robots-v2/don-christmas-thumbs-up.avif": {
+      "inputHash": "d93370ab254c56dd5fbd947ea525f1b51ce6ccd1c080adbd04925e01122d1747",
+      "width": 1254,
+      "height": 1254,
+      "outputHash": "86d4ab3d4c0709180114c250a227214a9dbc96868ff79055cd3626058483414d"
+    },
+    "robots-v2/don-christmas-tie-adjust-640.avif": {
+      "inputHash": "04ec9bb6ff0555273f92980d9c020445a98d4c99f5ee6a7397cfa81699ba6094",
+      "width": 640,
+      "height": 640,
+      "outputHash": "d82926c51a7b0ed75cf6bc168ba2511b73cb035917b812d28cd3affddd80a59b"
+    },
+    "robots-v2/don-christmas-tie-adjust.avif": {
+      "inputHash": "04ec9bb6ff0555273f92980d9c020445a98d4c99f5ee6a7397cfa81699ba6094",
+      "width": 1254,
+      "height": 1254,
+      "outputHash": "684c50bc6d01ae28ace899db9ccf2fa2a467acb92c4af64c737c0cb535c0c8de"
+    },
     "robots-v2/don-default-640.avif": {
       "inputHash": "807ab028f0532c75b35664da9e5271e11a07f38adb4cf8326f685be6f37f3d70",
       "width": 640,

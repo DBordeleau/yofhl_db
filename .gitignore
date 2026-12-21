@@ -72,6 +72,10 @@ next-env.d.ts
 /assets/coachs-corner/robots-v2/don-alternate-5-*.png
 /assets/coachs-corner/robots-v2/don-alternate-5-*.webp
 
+# Christmas wardrobe ships AVIF only; retain authoring files locally.
+/assets/coachs-corner/robots-v2/don-christmas-*.png
+/assets/coachs-corner/robots-v2/don-christmas-*.webp
+
 # Claude Code session state. Parts of .claude/ are tracked (the coachs-corner
 # skill, launch.json), so keep the worktrees and local permissions out.
 /.claude/worktrees/
