@@ -10,6 +10,7 @@ import { formatFpts, seasonLabel, splitPositions } from '@/lib/league';
 
 // all player data used across both modes
 interface PlayerStats {
+    rank?: number; // set by the leaderboard queries, which can return only the players a search matches
     Player: string;
     Position: string;
     FPts: number;
@@ -84,9 +85,9 @@ const StatTable: FC<StatTableProps> = ({
     const [sortField, setSortField] = useState<SortField | null>(isRoster ? 'FPts' : null);
     const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc');
 
-    // ranks come from the order the players arrive in, so a header sort moves a player's rank with them
+    // a list with no ranks of its own takes them from the order it arrives in; either way a header sort keeps them
     const filteredPlayers = topPlayers
-        .map((player, index) => ({ ...player, rank: rankOffset + index + 1 }))
+        .map((player, index) => ({ ...player, rank: player.rank ?? rankOffset + index + 1 }))
         .filter(player => player.Player?.toLowerCase().includes(searchQuery.toLowerCase()));
 
     // header sorting for fpts, fpg and (on rosters) player name
