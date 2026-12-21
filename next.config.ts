@@ -1,4 +1,25 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import type { NextConfig } from "next";
+import { parse } from "yaml";
+import { AWARD_CATALOGUE, awardSlug } from "./lib/awards";
+
+const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const allowPattern = (values: string[]) => `(?:${values.map(escapeRegex).join('|')})`;
+
+const leagueConfig = parse(readFileSync(path.join(process.cwd(), 'league/league.yml'), 'utf8')) as {
+  franchises: { id: number; eras: { from: number }[] }[];
+  seasons?: Record<string, unknown>;
+};
+const franchiseIds = leagueConfig.franchises.map(f => String(f.id));
+const firstSeason = Math.min(...leagueConfig.franchises.flatMap(f => f.eras.map(e => e.from)));
+const lastSeason = Math.max(firstSeason, ...Object.keys(leagueConfig.seasons ?? {}).map(Number).filter(Number.isInteger));
+const seasonYears = Array.from({ length: lastSeason - firstSeason + 1 }, (_, i) => String(firstSeason + i));
+const awardSlugs = AWARD_CATALOGUE.flatMap(award => {
+  const slug = awardSlug(award.name);
+  const encoded = slug.replace(/'/g, '%27');
+  return encoded === slug ? [slug] : [slug, encoded];
+});
 
 const nextConfig: NextConfig = {
   async headers() {
@@ -15,6 +36,20 @@ const nextConfig: NextConfig = {
       { source: '/champions', destination: '/season', permanent: true },
       { source: '/champions/:year', destination: '/season/:year', permanent: true },
     ];
+  },
+  // Reject unknown or malformed dynamic params before blocking ISR runs, while letting public/ static
+  // assets (such as /coachs-corner/coachs_corner_theme.mp3) and static routes (such as /teams/stats)
+  // serve normally first. Keeping dynamicParams=true preserves revalidateTag() on prerendered routes.
+  async rewrites() {
+    return {
+      afterFiles: [
+        { source: '/player/:id((?![0-9a-z]{5}$)[^/]+)', destination: '/__not-found' },
+        { source: `/teams/:id((?!${allowPattern(franchiseIds)}$)[^/]+)`, destination: '/__not-found' },
+        { source: `/season/:year((?!${allowPattern(seasonYears)}$)[^/]+)`, destination: '/__not-found' },
+        { source: `/awards/:award((?!${allowPattern(awardSlugs)}$)[^/]+)`, destination: '/__not-found' },
+        { source: '/coachs-corner/:slug((?![a-z0-9-]{1,80}$)[^/]+)', destination: '/__not-found' },
+      ],
+    };
   },
   // Link previews read their fonts and art from disk (lib/share/episode-preview.tsx, lib/share/link-preview.tsx);
   // public/ is served from the CDN, not bundled, so each function needs both traced in. A player's preview reads their

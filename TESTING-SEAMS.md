@@ -673,3 +673,12 @@ Test file patterns: `*.test.ts` `*.test.mjs`
 - Covers: which branch names a push is refused for.
 - Misses: git's own hook wiring.
 - Seam builder: none. Each test states its inputs inline.
+
+## No loading boundary above notFound
+
+- Module: the rule that no `loading.tsx` sits at or above a route whose page calls `notFound()`.
+- Interface: a scan of every `page.*` and `loading.*` file under `app/`.
+- Path: `scripts/`
+- Covers: that no future loading boundary wraps a `notFound()` caller in a Suspense boundary that commits HTTP 200 before `notFound()` runs, a rule about the route tree that unit tests cannot observe.
+- Misses: runtime status codes and ISR caching, which `npm run test:routes:production` checks against a production build.
+- Seam builder: none. The test scans `app/` directly.

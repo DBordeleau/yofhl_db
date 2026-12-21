@@ -30,9 +30,9 @@ export async function generateMetadata({ params }: { params: Promise<{ year: str
     return season ? seasonMetadata(season) : {};
 }
 
-// every published season is built ahead of time
+// every archived season is built ahead of time, including the current season's redirect to /
 export async function generateStaticParams() {
-    return (await getSeasonArchive()).published.map((s) => ({ year: String(s.year) }));
+    return (await getSeasonArchive()).seasons.map((s) => ({ year: String(s.year) }));
 }
 
 // A season's champion, roster, bracket, standings, player leaders, and draft class.
