@@ -29,7 +29,8 @@ interface PlayerStats {
 
 interface StatTableProps {
     mode: string; // 'all-time' | 'single-season' | 'champions'
-    topPlayers: PlayerStats[];
+    topPlayers: PlayerStats[]; // in rank order
+    limit?: number; // show only the first rows of the sorted list, for collapsed previews
     currentPage?: number;
     searchQuery?: string;
     loading?: boolean;
@@ -65,6 +66,7 @@ function SeasonTeam({ player, compact = false }: { player: PlayerStats; compact?
 const StatTable: FC<StatTableProps> = ({
     mode,
     topPlayers,
+    limit,
     currentPage = 1,
     searchQuery = "",
     loading = false,
@@ -82,9 +84,10 @@ const StatTable: FC<StatTableProps> = ({
     const [sortField, setSortField] = useState<SortField | null>(isRoster ? 'FPts' : null);
     const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc');
 
-    const filteredPlayers = topPlayers.filter(player =>
-        player.Player?.toLowerCase().includes(searchQuery.toLowerCase())
-    );
+    // ranks come from the order the players arrive in, so a header sort moves a player's rank with them
+    const filteredPlayers = topPlayers
+        .map((player, index) => ({ ...player, rank: rankOffset + index + 1 }))
+        .filter(player => player.Player?.toLowerCase().includes(searchQuery.toLowerCase()));
 
     // header sorting for fpts, fpg and (on rosters) player name
     const sortedPlayers = [...filteredPlayers].sort((a, b) => {
@@ -95,7 +98,7 @@ const StatTable: FC<StatTableProps> = ({
         const fieldA = parseFloat(String(a[sortField]));
         const fieldB = parseFloat(String(b[sortField]));
         return sortDirection === 'asc' ? fieldA - fieldB : fieldB - fieldA;
-    });
+    }).slice(0, limit);
 
     const handleSort = (field: SortField) => {
         if (sortField === field) {
@@ -144,7 +147,7 @@ const StatTable: FC<StatTableProps> = ({
             ) : sortedPlayers.length > 0 ? (
                 <div key={animationKey} role="rowgroup">
                     {sortedPlayers.map((player, index) => {
-                        const rank = rankOffset + index + 1;
+                        const { rank } = player;
                         const highlight = player.hasMultipleAwards ? 'bg-award-multi' : player.hasAward ? 'bg-award-single' : '';
                         const cups = mode === 'all-time'
                             ? player.ChampionshipsWon ?? 0
