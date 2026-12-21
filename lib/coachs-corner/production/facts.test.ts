@@ -145,9 +145,13 @@ test('fresh capture preserves score units, missing categories, provenance and di
     assert.deepEqual(parseFactPacket(JSON.parse(JSON.stringify(packet))), packet);
 });
 
-test('sources are exactly the requests that came back OK, in request order, timed when each response arrived', async t => {
+test('sources are exactly the requests that came back OK, without the Fantrax API key, in request order, timed when each response arrived', async t => {
+    const apiKey = process.env.FANTRAX_API_KEY;
+    process.env.FANTRAX_API_KEY = 'secret-key';
+    t.after(() => { if (apiKey === undefined) delete process.env.FANTRAX_API_KEY; else process.env.FANTRAX_API_KEY = apiKey; });
     t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-01-09T12:00:00Z') });
-    const fantrax = mockFetch(fixtures());
+    const fantraxCalls: string[] = [];
+    const fantrax = mockFetch(fixtures(), fantraxCalls);
     const nhl: Record<string, unknown> = {
         'https://search.d3.nhle.com/api/v1/search/player?culture=en-us&limit=100&q=William+Nylander': [{ name: 'William Nylander', playerId: '88' }],
         'https://api-web.nhle.com/v1/player/88/landing': { playerId: 88, firstName: { default: 'William' }, lastName: { default: 'Nylander' }, birthCountry: 'SWE' },
@@ -163,6 +167,8 @@ test('sources are exactly the requests that came back OK, in request order, time
         return fantrax(input, init);
     };
     const packet = await captureFacts(config, { teams: studio, period: 7, players: ['William Nylander', 'Unknown Prospect'], fetcher });
+    assert.ok(fantraxCalls.length === 5 && fantraxCalls.every(url => url.endsWith('&apiKey=secret-key')), 'each Fantrax request carried the key');
+    assert.ok(!JSON.stringify(packet).includes('secret-key'));
     const fantraxUrl = 'https://www.fantrax.com/fxea/general/';
     assert.deepEqual(packet.sources, [
         { url: `${fantraxUrl}getLeagueInfo?leagueId=liveleague&excludePlayerInfo=true`, fetchedAt: '2026-01-09T12:04:00.000Z' },

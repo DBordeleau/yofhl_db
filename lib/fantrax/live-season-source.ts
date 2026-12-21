@@ -100,6 +100,12 @@ export interface SourceLeaders {
     players: { id: string; name: string; position: string; points: number; perGame: number | null; teamId: string | null; team: string }[];
 }
 
+/** the saved snapshot however old it is: its week scores, and its core with no names for its players */
+export interface StaleSnapshot {
+    core: SourceCore;
+    scores: Record<number, WeekScores>;
+}
+
 /** a row of league.fantrax_teams */
 export interface FantraxTeamRow {
     seasonYear: number;
@@ -139,6 +145,14 @@ export interface LiveSeasonSource {
     weekScores(week: SourceWeek, core: SourceCore): Promise<WeekScores>;
     scoringLeaders(core: SourceCore): Promise<SourceLeaders>;
     rosterStats(core: SourceCore): Promise<RosterStats>;
+    // The next three are for a caller that allows a stale season, once `core` has failed. The other reads take a stale
+    // snapshot's core too, and then never answer from the saved snapshot.
+    /** the saved snapshot however old it is, or null when there is none */
+    staleSnapshot(): Promise<StaleSnapshot | null>;
+    /** the standings from Fantrax's website, which needs no API key */
+    websiteStandings(core: SourceCore): Promise<Pick<SourceCore, 'fetchedAt' | 'standings'>>;
+    /** the player directory, or while it can't be read, every scorer and rostered player from Fantrax's website */
+    playerDirectory(core: SourceCore): Promise<SourceCore['players']>;
     /**
      * The saved snapshot's season year and weeks however old it is, or null when there is none. Cached until a
      * capture publishes or the league configuration changes, never on a timer, so asking it again costs nothing.

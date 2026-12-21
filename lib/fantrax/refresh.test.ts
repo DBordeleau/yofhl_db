@@ -321,3 +321,59 @@ test("a frozen season's saved snapshot is read however old it is; an in-season o
     setNow(now + 30 * 86400_000);
     assert.equal(await read(), 0, "a frozen season's saved snapshot never goes stale");
 });
+
+test('while the public API refuses requests, only a caller that allows a stale season reads the saved snapshot, and nothing is saved', async t => {
+    let refused = new Set<string>();
+    let settled = false;
+    const league = await disposableLeague(t, { app: true, nextCache: true, seed: SEED, fetch: fantrax(() => settled, () => {}, {
+        rosters: { a: { rosterItems: [{ id: 'p', position: 'C', status: 'ACTIVE' }] } },
+        refuses: ({ endpoint, method }) => refused.has(method ? `website ${method}` : endpoint),
+    }) });
+    const captured = Date.parse('2026-10-18T22:00:00Z');
+    t.mock.timers.enable({ apis: ['Date'], now: captured });
+    t.mock.method(console, 'warn', () => {});
+    const errors: string[] = [];
+    t.mock.method(console, 'error', (...args: unknown[]) => { errors.push(args.map(String).join(' ')); });
+    const { getLiveSeason, getWeekScores, refreshLiveSeason } = await import('./live-season');
+    await league.runAsRoute('/api/cron/fantrax', refreshLiveSeason);
+    const storedRows = async () => (await league.client.query('select * from league.fantrax_snapshots')).rows;
+    const stored = await storedRows();
+
+    // Two days on: week 1, captured partway through, has ended, and the public API wants a key.
+    const publicApi = ['getLeagueInfo', 'getTeamRosters', 'getStandings', 'getMatchupScores', 'getPlayerIds'];
+    refused = new Set(publicApi);
+    settled = true;
+    const now = captured + 2 * 86400_000;
+    t.mock.timers.setTime(now);
+    league.expireByKey('fantrax-player-directory');
+    const stale = async () => {
+        const result = await getLiveSeason({ now, allowStale: true });
+        assert.equal(result.status, 'available');
+        return (result as { value: LiveSeason }).value;
+    };
+    assert.equal((await getLiveSeason({ now })).status, 'unavailable');
+    assert.match(errors.join('\n'), /Fantrax get\w+: This API requires an API key/, 'the log names the cause');
+    await assert.rejects(getWeekScores(1), /requires an API key/);
+
+    const live = await stale();
+    assert.deepEqual([live.stale, live.fetchedAt], [{ capturedAt: new Date(captured).toISOString() }, new Date(now).toISOString()]);
+    assert.deepEqual(live.standings.rows.map(row => [row.team.id, row.rank, row.record, row.points]), [['a', 1, '1-0-0', 1020.5], ['b', 2, '0-1-0', 5]]);
+    assert.deepEqual(live.teams[0].players.map(player => [player.name, player.position, player.nhlTeam]), [['Player', 'C', 'FA']], 'named by the website');
+    assert.equal(live.leaders.status === 'available' && live.leaders.value.fetchedAt, new Date(now).toISOString(), 'not the snapshot\'s');
+    assert.equal(live.rosterStats.status === 'available' && live.rosterStats.value.fetchedAt, new Date(now).toISOString(), 'not the snapshot\'s');
+    await assert.rejects(getWeekScores(1, { allowStale: true }), /requires an API key/, 'week 1\'s saved scores are partial');
+    assert.deepEqual(await storedRows(), stored);
+
+    // The website's reads are kept for a day, and a published refresh clears them with the rest of the live season.
+    refused = new Set([...publicApi, 'website getStandings', 'website getPlayerStats']);
+    assert.equal((await stale()).standings.rows[0].record, '1-0-0');
+    const website = [...league.cacheEntries()].filter(([key]) => /fantrax-website-(standings|players)/.test(key));
+    assert.deepEqual(website.map(([, entry]) => [entry.revalidate, entry.tags.includes(FANTRAX_CURRENT_TAG)]), [[86400, true], [86400, true]]);
+
+    // With a key, Fantrax answers again: the next read is live before any refresh, and a refresh keeps it so.
+    refused = new Set();
+    assert.equal((await stale()).stale, null);
+    assert.equal((await getWeekScores(1, { allowStale: true }))?.matchups[0].away.score, 20);
+    await league.runAsRoute('/api/cron/fantrax', refreshLiveSeason);
+    assert.deepEqual([(await stale()).stale, (await getLiveSeason({ now })).status], [null, 'available']);
+});

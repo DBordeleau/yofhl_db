@@ -85,7 +85,7 @@ Test file patterns: `*.test.ts` `*.test.mjs`
 - Module: the live season module.
 - Interface: the six operations `createLiveSeason` returns (`getLiveSeason`, `getWeekScores`, `liveSeasonYear`, `refreshLiveSeason`, `scheduledRefresh`, `setWeekFinal`), over the in-memory source.
 - Path: `lib/fantrax/`
-- Covers: how the live season is put together: weeks and final weeks, playoff round names, current identity at read time, unmapped teams, the frozen season and what a section outage leaves showing.
+- Covers: how the live season is put together: weeks and final weeks, playoff round names, current identity at read time, unmapped teams, the frozen season, what a section outage leaves showing, and what a caller that allows a stale season gets.
 - Misses: everything the production source does: the saved snapshot's rows, the caches and the requests to Fantrax.
 - Seam builder: `createMemorySource` in `lib/fantrax/memory-source.ts`, with its state built in each test.
 
@@ -94,7 +94,7 @@ Test file patterns: `*.test.ts` `*.test.mjs`
 - Module: the live season's production source.
 - Interface: the same six operations as exported by `lib/fantrax/live-season.ts`, over the disposable league and a fake Fantrax fetch.
 - Path: `lib/fantrax/`
-- Covers: what only the production source does, which the in-memory source replaces: the saved snapshot's stored rows, the guard against an older overlapping Fantrax refresh, the caches, one saved snapshot lookup per read, and the saved snapshot going stale after a day.
+- Covers: what only the production source does, which the in-memory source replaces: the saved snapshot's stored rows, the guard against an older overlapping Fantrax refresh, the caches, one saved snapshot lookup per read, the saved snapshot going stale after a day, and the website reads a stale season uses.
 - Misses: how the live season is put together, which the Live season entry covers.
 - Seam builder: `lib/fantrax/testing/fake-fantrax.ts` with the disposable league.
 
@@ -130,7 +130,7 @@ Test file patterns: `*.test.ts` `*.test.mjs`
 - Module: the Fantrax adapter's client.
 - Interface: the methods `createFantraxClient(fetcher)` returns, with a fetcher that serves recorded responses.
 - Path: `lib/fantrax/`
-- Covers: how each Fantrax response becomes league info, standings, player tables, scoring leaders and roster stats in season years and bare Player IDs, and which malformed responses the client rejects.
+- Covers: how each Fantrax response becomes league info, standings, player tables, scoring leaders and roster stats in season years and bare Player IDs, which malformed responses and Fantrax errors the client rejects, and which requests carry the API key.
 - Misses: what Fantrax sends today, and the `seasonCode` and `onPage` options that only the export scripts use.
 - Seam builder: `lib/fantrax/testing/fake-fantrax.ts`, serving the recorded responses in `lib/fantrax/fixtures/`.
 

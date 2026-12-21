@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { useEffect, useState, type CSSProperties } from 'react';
 import TeamBadge from '@/components/team-badge';
 import TeamBranding from '@/components/team-branding/team-branding';
-import { weekLabel, rosterGroup, sortRosterPlayers } from '@/lib/live-season-display';
+import { rosterGroup, shortDate, sortRosterPlayers, weekLabel } from '@/lib/live-season-display';
 import type { LivePlayer, LiveSeason, LiveTeam, RosterStats } from '@/lib/fantrax/live-season';
 import { formatFpts } from '@/lib/league';
 import styles from './home.module.css';
@@ -52,7 +52,11 @@ function GroupHeading({ code, label, columns = 1, filled = columns }: { code?: s
     </div>;
 }
 
-export default function RosterBrowser({ teams, lineupWeek, initialFranchiseId, stats }: { teams: LiveTeam[]; lineupWeek: LiveSeason['lineupWeek']; initialFranchiseId?: number; stats: RosterStats | null }) {
+export default function RosterBrowser({ teams, lineupWeek, initialFranchiseId, stats, asOf }: {
+    teams: LiveTeam[]; lineupWeek: LiveSeason['lineupWeek']; initialFranchiseId?: number; stats: RosterStats | null;
+    /** when the rosters were captured, when that is older than the rest of the page */
+    asOf?: string;
+}) {
     const [selectedId, setSelectedId] = useState(() => teams.find(team => team.franchiseId === initialFranchiseId)?.id ?? teams[0]?.id);
     // phones keep the sheet folded until someone picks a team from the logo rail; wider screens always show it
     const [picked, setPicked] = useState(Boolean(initialFranchiseId));
@@ -87,6 +91,7 @@ export default function RosterBrowser({ teams, lineupWeek, initialFranchiseId, s
     return <section id="rosters" className={`${styles.rosterSection} ${broadcastType.variable}`} data-picked={picked || undefined} aria-labelledby="roster-heading" tabIndex={-1}>
         <div className={styles.sectionHeading}>
             <h2 id="roster-heading">Team rosters</h2>
+            {asOf ? <span className={styles.rosterDate}>Rosters as of {shortDate(asOf)}</span> : null}
             {picked ? <button type="button" className={styles.rosterClose} onClick={() => setPicked(false)}>Close</button> : null}
             <div className={styles.rosterControls}>
                 <button type="button" aria-label="Previous team roster" disabled={teams.length < 2} onClick={() => changeTeam(-1)}><Arrow direction="left" /></button>
