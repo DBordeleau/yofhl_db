@@ -64,7 +64,7 @@ A season whose last week's correction window has closed, so nothing Fantrax hold
 _Avoid_: completed season, finished season, off-season (for the season itself)
 
 **Saved snapshot**:
-The live season's last capture from Fantrax, which the site reads instead of asking Fantrax on every visit. It goes stale a day after it was captured, as when refreshes are missed, except for a frozen season, whose saved snapshot is final.
+The live season's last capture from Fantrax, which the site reads instead of asking Fantrax on every visit. It goes stale a day after it was captured, as when refreshes are missed, except for a frozen season, whose saved snapshot is final. While Fantrax can't be read, only the home page shows a stale one: its rosters and schedule, dated, with standings from Fantrax's website.
 _Avoid_: snapshot (alone: Coach's Corner has player and team snapshots), cache
 
 **Fantrax refresh**:

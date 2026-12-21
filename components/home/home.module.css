@@ -325,6 +325,7 @@ a.scoreCardTop:hover .scoreSource { color: #fff; }
 .leadersEmpty { padding: 20px; color: #53667f; font-size: 14px; }
 .rosterSection { margin-top: 42px; }
 .rosterSection > .sectionHeading { margin-bottom: 18px; }
+.rosterDate { margin-right: auto; color: #69758a; font-size: 12px; }
 .rosterControls { display: flex; align-items: center; gap: 4px; }
 .rosterControls button { display: grid; place-items: center; flex-shrink: 0; width: 40px; height: 40px; border: 1px solid #d4dee9; border-radius: 4px; color: #16273f; background: #fff; font-size: 16px; transition: background .15s; }
 .rosterControls button:not(:disabled):hover { background: #e6eef7; }

@@ -1,6 +1,6 @@
 // Fantrax's HTTP API as the live season source reads it. Every response is checked here, and Fantrax's start
 // year becomes the season year as league info is read. Free of Next imports; the fetch is injected for tests.
-import { fantraxApiUrl, readLeagueInfo } from './api';
+import { fantraxApi, readLeagueInfo } from './api';
 import { CORRECTION_WINDOW_MS } from './cache-policy';
 import { discoverScoringSeason, globalFetch, loadRosterStats, loadScoringLeaders, type Fetcher } from './leaders';
 import { loadPlayerTable } from './player-table';
@@ -9,6 +9,7 @@ import { loadSkaterTable } from './skater-table';
 import { loadStandingsTable } from './standings-table';
 import { type FantraxPlayoffs, type RosterStats, type ScheduledMatchup, type SeedPairing, type SourceCore, type SourceWeek, type WeekScores } from './live-season-source';
 
+export { withoutApiKey } from './api';
 export type { Fetcher } from './leaders';
 export type { TablePlayer } from './player-table';
 export type { TableGoalie } from './goalie-table';
@@ -108,11 +109,7 @@ function seedingOf(info: LeagueInfo): SeedPairing[] | undefined {
 }
 
 export function createFantraxClient(fetcher: Fetcher = globalFetch) {
-    async function request<T>(endpoint: string, parameters: Record<string, string> = {}): Promise<T> {
-        const response = await fetcher(fantraxApiUrl(endpoint, parameters), { cache: 'no-store', signal: AbortSignal.timeout(12000) });
-        if (!response.ok) throw new Error(`Fantrax ${endpoint} returned ${response.status}`);
-        return response.json();
-    }
+    const request = <T>(endpoint: string, parameters: Record<string, string>) => fantraxApi<T>(endpoint, parameters, { fetcher });
 
     async function league(leagueId: string): Promise<FantraxLeague> {
         const fetchedAt = new Date().toISOString();

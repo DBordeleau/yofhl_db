@@ -1,8 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { inspect } from 'node:util';
 import { seasonDates } from '@/lib/award-vote/season-dates';
 import { createFantraxClient, directoryPlayer, readCore } from './fantrax-client';
-import { recorded, serving, servingPage } from './testing/fake-fantrax';
+import { KEY_REQUIRED, recorded, serving, servingPage, setApiKey, type FantraxRequest } from './testing/fake-fantrax';
 
 // A recorded response body, as parsed JSON. Edits that reach into it name the part they change.
 type RecordedBody = Record<string, unknown>;
@@ -89,9 +90,57 @@ test('an incomplete league snapshot is rejected', async () => {
         { getLeagueInfo: body => ({ ...body, teamInfo: undefined }) },
         { getLeagueInfo: body => ({ ...body, scoringPeriods: [] }) },
         { getTeamRosters: body => ({ ...body, rosters: undefined }) },
-        { getStandings: () => ({ error: 'league not found' }) },
+        { getStandings: () => ({}) },
     ];
     for (const edit of incomplete) await assert.rejects(fantrax(edit).league(LEAGUE), /incomplete league snapshot/);
+});
+
+test("an answer that is Fantrax's error rejects with the endpoint and Fantrax's own message", async () => {
+    const refused = fantrax({ getLeagueInfo: () => KEY_REQUIRED, getPlayerIds: () => ({ error: 'sport not found' }) });
+    await assert.rejects(refused.league(LEAGUE), { message: 'Fantrax getLeagueInfo: This API requires an API key. Request one at https://www.fantrax.com/developer' });
+    await assert.rejects(refused.playerDirectory(), { message: 'Fantrax getPlayerIds: sport not found' });
+});
+
+test('every public API request carries the API key and a User-Agent, and the website API never gets the key', async t => {
+    const requests: FantraxRequest[] = [];
+    const client = createFantraxClient(serving(request => {
+        requests.push(request);
+        // The answers don't matter here, only the requests, so each read is left to reject.
+        return {};
+    }));
+    const readEverything = async () => {
+        requests.length = 0;
+        await Promise.allSettled([client.league(LEAGUE), client.leagueInfo(LEAGUE), client.dayRosters(LEAGUE, 20), client.playerDirectory(),
+            client.weekScores(LEAGUE, 2), client.standingsTable(LEAGUE), client.playerTable(LEAGUE, 2027), client.skaterTable(LEAGUE, 2027), client.scoringSeason(LEAGUE, 2027)]);
+        const website = requests.filter(request => request.endpoint === 'req');
+        return { website, publicApi: requests.filter(request => request.endpoint !== 'req') };
+    };
+
+    setApiKey(t, ' secret-key\n');
+    const keyed = await readEverything();
+    assert.deepEqual([keyed.publicApi.length, keyed.website.length], [7, 4]);
+    for (const request of keyed.publicApi) {
+        assert.equal(request.query.get('apiKey'), 'secret-key', request.endpoint);
+        assert.equal(new Headers(request.init?.headers).get('user-agent'), 'fantasy-league-site/1.0', request.endpoint);
+    }
+    for (const request of keyed.website) assert.ok(!JSON.stringify([...request.query, request.init]).includes('secret-key'), 'the website API is not sent the key');
+
+    for (const unset of [undefined, '', '  ']) {
+        setApiKey(t, unset);
+        const { publicApi } = await readEverything();
+        assert.ok(publicApi.length === 7 && publicApi.every(request => !request.query.has('apiKey')), `no key when it is ${JSON.stringify(unset)}`);
+    }
+});
+
+test('the API key never appears in a failure', async t => {
+    setApiKey(t, 'secret-key');
+    const answers: unknown[] = [{ error: { message: 'Unknown API key secret-key' } }, {}, new Response('no', { status: 500 }), new Response('<html>')];
+    for (const answer of answers) {
+        const client = createFantraxClient(serving(() => answer instanceof Response ? answer.clone() : answer));
+        for (const read of [() => client.league(LEAGUE), () => client.playerDirectory(), () => client.weekScores(LEAGUE, 2)]) {
+            await assert.rejects(read, (error: Error) => !inspect(error).includes('secret-key'));
+        }
+    }
 });
 
 test('invalid matchup scores are rejected', async () => {
@@ -147,7 +196,6 @@ test("a past day's rosters are rejected unless they are that day's, with every p
     const invalid: ((body: RecordedBody) => unknown)[] = [
         // Fantrax answers a day outside the season with the nearest one
         body => ({ ...body, period: 175 }),
-        () => ({ error: { code: 'INVALID_LEAGUE_ID', message: 'Missing or invalid league ID.' } }),
         body => { (body as unknown as RecordedRosters).rosters['4num7i90mutybt24'].rosterItems = undefined as never; return body; },
         body => { item(body).id = ''; return body; },
         body => { item(body).status = 'TAXI'; return body; },

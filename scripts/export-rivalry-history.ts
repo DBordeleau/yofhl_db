@@ -2,10 +2,12 @@ import assert from 'node:assert/strict';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { findByName, loadLeagueConfig } from './db/lib/league-config';
 import { parseStandings } from './db/lib/fantrax';
+import { fantraxApi } from '../lib/fantrax/api';
 import { seasonYearFromFantrax } from '../lib/fantrax/season';
 import type { RivalryGame } from '../lib/rivalries/model';
 
-// Run with node --import tsx scripts/export-rivalry-history.ts. Saved responses avoid repeat API calls.
+// Run with node --env-file-if-exists=.env.local --import tsx scripts/export-rivalry-history.ts, which loads
+// FANTRAX_API_KEY. Saved responses avoid repeat API calls.
 const sources = [
     { year: 2019, leagueId: 'cbeezjr4jmmz6dgo' },
     { year: 2020, leagueId: '8zqaak59juzrzfr5' },
@@ -27,13 +29,8 @@ interface Info {
 }
 interface Raw { leagueId: string; retrievedAt: string; info: Info; periods: Scores[] }
 
-async function request<T>(leagueId: string, method: string, extra: Record<string, string>): Promise<T> {
-    const response = await fetch(`https://www.fantrax.com/fxea/general/${method}?${new URLSearchParams({ leagueId, ...extra })}`, { signal: AbortSignal.timeout(25000) });
-    assert(response.ok, `Fantrax ${method}: ${response.status}`);
-    const data = await response.json();
-    assert(!data.error, JSON.stringify(data));
-    return data;
-}
+const request = <T>(leagueId: string, method: string, extra: Record<string, string>) =>
+    fantraxApi<T>(method, { leagueId, ...extra }, { fetcher: fetch, timeoutMs: 25000 });
 
 async function main() {
     const config = loadLeagueConfig();

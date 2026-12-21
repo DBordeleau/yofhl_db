@@ -119,6 +119,18 @@ const getDailyRosterStats = unstable_cache((leagueId: string, seasonYear: number
     fantraxClient.rosterStats(leagueId, seasonYear, seasonCode),
 ['fantrax-roster-stats-v2'], { revalidate: DAY, tags: [FANTRAX_TAG, FANTRAX_CURRENT_TAG] });
 
+// What a stale season reads besides the saved snapshot. Fantrax's website answers without an API key.
+const getDailyWebsiteStandings = unstable_cache(async (leagueId: string) => {
+    const fetchedAt = new Date().toISOString();
+    return { fetchedAt, standings: (await fantraxClient.standingsTable(leagueId)).map(({ teamId, rank, wins, losses, ties, pointsFor }) =>
+        ({ teamId, rank, record: `${wins}-${losses}-${ties}`, points: pointsFor })) };
+}, ['fantrax-website-standings'], { revalidate: DAY, tags: [FANTRAX_TAG, FANTRAX_CURRENT_TAG] });
+// Shaped as the player directory: the table's names are already "First Last", and "(N/A)" is the directory's free agent.
+const getDailyWebsitePlayers = unstable_cache(async (leagueId: string, seasonYear: number): Promise<SourceCore['players']> =>
+    Object.fromEntries((await fantraxClient.playerTable(leagueId, seasonYear)).map(({ id, name, positions, nhlTeam }) =>
+        [id, { name, position: positions.join(','), team: nhlTeam ?? '(N/A)' }])),
+['fantrax-website-players'], { revalidate: DAY, tags: [FANTRAX_TAG, FANTRAX_CURRENT_TAG] });
+
 /** the saved snapshot's section when the snapshot is for `seasonYear`, otherwise the daily cache's */
 const savedOrDaily = <T>(fromSaved: (saved: SavedLiveSeason) => T, daily: (leagueId: string, seasonYear: number, seasonCode: string) => Promise<T>) =>
     async ({ leagueId, saved }: CoreRead, seasonYear: number): Promise<T> => {
@@ -143,7 +155,7 @@ async function captureAndSave(leagueId: string): Promise<{ data: SavedLiveSeason
     return { data, changed: true };
 }
 
-/** what a core was read with: its league, and the saved snapshot (null when missing or, in season, more than a day old) */
+/** what a core was read with: its league, and the saved snapshot (null when missing or, in season, more than a day old, and for a stale snapshot's own core) */
 type CoreRead = { leagueId: string; saved: SavedLiveSeason | null };
 // One read of the live season looks the saved snapshot up once, as its core is built; week scores, scoring
 // leaders and roster stats are served from the same lookup through the core they are passed.
@@ -177,6 +189,23 @@ export const fantraxSource: LiveSeasonSource = {
     weekScores: async (week, core) => toWeekScores(await getCachedWeekScores(readWith(core), week, core.fetchedAt)),
     scoringLeaders: async core => getCachedLeaders(readWith(core), core.seasonYear),
     rosterStats: async core => getCachedRosterStats(readWith(core), core.seasonYear),
+    async staleSnapshot() {
+        const leagueId = await liveLeagueId();
+        const saved = await getSavedSnapshot(leagueId);
+        if (!saved) return null;
+        const core = readCore(saved.source, {});
+        coreReads.set(core, { leagueId, saved: null });
+        return { core, scores: Object.fromEntries(Object.entries(saved.scores).map(([week, scores]) => [week, toWeekScores(scores)])) };
+    },
+    websiteStandings: async core => getDailyWebsiteStandings(readWith(core).leagueId),
+    async playerDirectory(core) {
+        try {
+            return await getPlayerDirectory();
+        } catch (error) {
+            console.error('Player directory unavailable, reading names from the player table:', error);
+            return getDailyWebsitePlayers(readWith(core).leagueId, core.seasonYear);
+        }
+    },
     savedSchedule: async () => getSavedSchedule(await liveLeagueId()),
     manualFinalWeeks: async seasonYear => getManualFinalPeriods(await liveLeagueId(), seasonYear),
     async setManualFinalWeek(seasonYear, week, final) {

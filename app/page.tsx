@@ -28,7 +28,8 @@ export const revalidate = 300;
 
 export default async function HomePage() {
     const [result, episodes] = await Promise.all([
-        getLiveSeason({ now: Date.now() }),
+        // while Fantrax can't be read, this page shows the last saved snapshot, dated, rather than nothing
+        getLiveSeason({ now: Date.now(), allowStale: true }),
         getPublishedEpisodes().catch(error => { console.error("Coach's Corner episodes unavailable:", error); return []; }),
     ]);
     const live = result.status === 'available' ? result.value : null;
@@ -47,8 +48,8 @@ export default async function HomePage() {
     const playoffTeams = live?.standings.playoffTeams ?? 0;
     const byeTeams = live?.standings.byeTeams ?? 0;
     const seasonYear = live?.seasonYear ?? null;
-    // the weeks with a Pick'em contest and their locks, so the matchups can point at the week's picks
-    const pickemWeeks = live ? livePickemWeeks(live, PICKEM_LAUNCH).map(({ week, lock }) => ({ week, lock })) : [];
+    // the weeks with a Pick'em contest and their locks, so the matchups can point at the week's picks; /pickem has none while the season is stale
+    const pickemWeeks = live && !live.stale ? livePickemWeeks(live, PICKEM_LAUNCH).map(({ week, lock }) => ({ week, lock })) : [];
 
     return <main className={styles.home}>
         <section className={styles.hero} aria-labelledby="home-heading">
@@ -122,7 +123,7 @@ export default async function HomePage() {
                 </section>
             </div>
 
-            {live ? <RosterBrowser teams={live.teams} lineupWeek={live.lineupWeek} stats={rosterStats} /> : null}
+            {live ? <RosterBrowser teams={live.teams} lineupWeek={live.lineupWeek} stats={rosterStats} asOf={live.stale?.capturedAt} /> : null}
 
             <section id="history" className={styles.archiveBand} aria-labelledby="archive-heading">
                 <div className={styles.archiveBackdrop} aria-hidden="true">

@@ -7,7 +7,7 @@ import { PLAYOFF_FORMAT } from './config';
 import { playerName } from './fantrax-client';
 import {
     liveFantraxLeagueId, liveFantraxSeasonYear, type CapturedSeason, type FantraxTeamRow, type LiveSeasonSource, type RosterStats, type ScheduledMatchup,
-    type SourceCore, type SourceWeek, type WeekScores,
+    type SourceCore, type SourceWeek, type StaleSnapshot, type WeekScores,
 } from './live-season-source';
 
 export type { RosterStats, ScheduledMatchup, WeekScores } from './live-season-source';
@@ -107,7 +107,10 @@ type Availability<T> ={ status: 'available'; value: T } | { status: 'unavailable
 export interface LiveSeason {
     seasonYear: number;
     fantraxLeagueId: string;
+    /** when the standings were read; everything but the scores, leaders and roster stats was read with them unless `stale` */
     fetchedAt: string;
+    /** set when Fantrax couldn't be read and the teams, rosters and schedule are a stale saved snapshot's, captured then; only a caller that allows a stale season gets one */
+    stale: { capturedAt: string } | null;
     weeks: Week[];
     currentWeek: Week;
     /** the week the rosters belong to: Fantrax's lineup period, on a separate calendar from the matchup weeks */
@@ -186,6 +189,9 @@ function automaticFinalWeeks(core: Pick<SourceCore, 'weeks' | 'schedule' | 'team
     return final;
 }
 
+/** a core as one read got it, with the stale snapshot it came from, or null when Fantrax or a saved snapshot under a day old gave it */
+type CoreRead = { core: SourceCore; stale: (StaleSnapshot & { capturedAt: string }) | null };
+
 export function createLiveSeason(source: LiveSeasonSource, options: { now?: () => number } = {}) {
     const clock = options.now ?? (() => Date.now());
 
@@ -246,30 +252,76 @@ export function createLiveSeason(source: LiveSeasonSource, options: { now?: () =
         }).sort((a, b) => (a.rank ?? Infinity) - (b.rank ?? Infinity) || a.team.name.localeCompare(b.team.name));
     }
 
-    async function loadCore(fresh: boolean) {
-        const [core, mapping, franchises, archivedPlayerIds] = await Promise.all([
-            source.core({ fresh }), source.fantraxTeams(), source.franchises(), source.archivedPlayerIds(),
+    /** the core, or when it can't be loaded and the caller allows a stale season, the stale snapshot's with the website's standings */
+    async function readCore({ fresh = false, allowStale = false }: { fresh?: boolean; allowStale?: boolean }): Promise<CoreRead> {
+        try {
+            return { core: await source.core({ fresh }), stale: null };
+        } catch (error) {
+            const snapshot = allowStale && !fresh ? await source.staleSnapshot() : null;
+            if (!snapshot) throw error;
+            console.error('Live season read from a stale saved snapshot:', error);
+            const { core } = snapshot;
+            const capturedAt = core.fetchedAt;
+            const website = await section('website standings', () => source.websiteStandings(core));
+            // The source knows this core by identity, so it is changed in place. Its fetch time becomes the standings',
+            // which daily scores are cached by: scores read before the standings counted a week can't be shown as its result.
+            if (website.status === 'available' && coversTeams(website.value.standings, core.teams)) Object.assign(core, website.value);
+            return { core, stale: { ...snapshot, capturedAt } };
+        }
+    }
+
+    /** Names a stale core's players, which its snapshot has only IDs for. Without any names it has no rosters. */
+    async function nameStalePlayers(core: SourceCore) {
+        const directory = await section('player names', () => source.playerDirectory(core));
+        if (directory.status === 'unavailable') { core.rosters = {}; return; }
+        const rostered = Object.values(core.rosters).flat();
+        core.players = Object.fromEntries(rostered.map(({ id, position }) => [id, directory.value[id] ?? { name: 'Unknown player', position }]));
+    }
+
+    /**
+     * A started week's scores. A stale season never shows a week that has ended with scores fetched before it did: its
+     * snapshot may have been captured partway through the week.
+     */
+    async function readWeekScores(week: SourceWeek, { core, stale }: CoreRead, now: number): Promise<WeekScores> {
+        if (!stale) return source.weekScores(week, core);
+        const complete = (scores: WeekScores) => Date.parse(scores.fetchedAt) > Date.parse(week.endDate);
+        const saved = stale.scores[week.number];
+        if (saved && complete(saved)) return saved;
+        const scores = await source.weekScores(week, core);
+        if (now > Date.parse(week.endDate) && !complete(scores)) throw new Error(`The scores for week ${week.number} were fetched before the week ended`);
+        return scores;
+    }
+
+    async function loadCore(options: { fresh?: boolean; allowStale?: boolean }) {
+        const [read, mapping, franchises, archivedPlayerIds] = await Promise.all([
+            readCore(options), source.fantraxTeams(), source.franchises(), source.archivedPlayerIds(),
         ]);
+        const { core } = read;
+        if (read.stale) await nameStalePlayers(core);
         const fantraxLeagueId = liveFantraxLeagueId(mapping);
-        return { core, mapping, franchises, archivedPlayerIds: new Set(archivedPlayerIds), fantraxLeagueId, manual: await source.manualFinalWeeks(core.seasonYear) };
+        return { read, core, mapping, franchises, archivedPlayerIds: new Set(archivedPlayerIds), fantraxLeagueId, manual: await source.manualFinalWeeks(core.seasonYear) };
     }
 
     /**
      * The live season at `now`. `fresh` (keepers) re-reads only the core snapshot and the player directory from
      * Fantrax, so rosters are current; scores, scoring leaders and roster stats still come from the caches, which
      * keeps the Fantrax requests per visit unchanged.
+     *
+     * `allowStale` (the home page only) gives the last saved snapshot's teams, rosters and schedule, marked `stale`,
+     * when neither a saved snapshot under a day old nor Fantrax can. Its standings, scoring leaders and roster stats
+     * come from Fantrax's website. Anything that locks, settles or stores must never pass it. A fresh read ignores it.
      */
-    async function getLiveSeason(options: { now: number; fresh?: boolean }): Promise<LiveSeasonResult> {
-        const { now, fresh = false } = options;
+    async function getLiveSeason(options: { now: number; fresh?: boolean; allowStale?: boolean }): Promise<LiveSeasonResult> {
+        const { now } = options;
         let loaded: Awaited<ReturnType<typeof loadCore>>;
         try {
-            loaded = await loadCore(fresh);
+            loaded = await loadCore(options);
         } catch (error) {
             console.error('Live season unavailable:', error);
             const fantraxLeagueId = await source.fantraxTeams().then(liveFantraxLeagueId).catch(() => null);
             return { status: 'unavailable', fantraxLeagueId };
         }
-        const { core, mapping, franchises, archivedPlayerIds, fantraxLeagueId, manual } = loaded;
+        const { read, core, mapping, franchises, archivedPlayerIds, fantraxLeagueId, manual } = loaded;
         const weeks = assembleWeeks(core, manual, now);
         const ranked = assembleStandingRows(core, mapping, franchises, archivedPlayerIds);
         const teams = ranked.map(row => row.team);
@@ -282,7 +334,7 @@ export function createLiveSeason(source: LiveSeasonSource, options: { now?: () =
         const currentWeek = weeks.find(week => now <= Date.parse(week.endDate)) ?? weeks.at(-1)!;
         const [scores, leaders, rosterStats] = await Promise.all([
             section('scores', async () => currentWeek.phase === 'upcoming' ? null
-                : source.weekScores(currentWeek, core)),
+                : readWeekScores(currentWeek, read, now)),
             section('scoring leaders', async () => {
                 const raw = await source.scoringLeaders(core);
                 return { fetchedAt: raw.fetchedAt, players: raw.players.map(player => ({
@@ -293,19 +345,24 @@ export function createLiveSeason(source: LiveSeasonSource, options: { now?: () =
             section('roster stats', () => source.rosterStats(core)),
         ]);
         return { status: 'available', value: {
-            seasonYear: core.seasonYear, fantraxLeagueId, fetchedAt: core.fetchedAt, weeks, currentWeek,
+            seasonYear: core.seasonYear, fantraxLeagueId, fetchedAt: core.fetchedAt,
+            stale: read.stale && { capturedAt: read.stale.capturedAt }, weeks, currentWeek,
             lineupWeek: core.lineupPeriod, teams, standings: { rows, playoffTeams, byeTeams },
             playoffs, scores, leaders, rosterStats,
         } };
     }
 
-    /** For /api/matchups. An unknown week throws a RangeError; a week that hasn't started has no scores yet. */
-    async function getWeekScores(week: number): Promise<WeekScores | null> {
-        const core = await source.core({ fresh: false });
-        const found = core.weeks.find(item => item.number === week);
+    /**
+     * An unknown week throws a RangeError; a week that hasn't started has no scores yet. `allowStale` is for
+     * /api/matchups, which the home page reads other weeks through; it works as `getLiveSeason`'s does.
+     */
+    async function getWeekScores(week: number, options: { allowStale?: boolean } = {}): Promise<WeekScores | null> {
+        const read = await readCore({ allowStale: options.allowStale });
+        const found = read.core.weeks.find(item => item.number === week);
         if (!found) throw new RangeError('Unknown week');
-        if (clock() < Date.parse(found.startDate)) return null;
-        return source.weekScores(found, core);
+        const now = clock();
+        if (now < Date.parse(found.startDate)) return null;
+        return readWeekScores(found, read, now);
     }
 
     /**
@@ -347,6 +404,10 @@ export function createLiveSeason(source: LiveSeasonSource, options: { now?: () =
 
     return { getLiveSeason, getWeekScores, liveSeasonYear, refreshLiveSeason, scheduledRefresh, setWeekFinal };
 }
+
+/** whether the standings have every team exactly once, and no other */
+const coversTeams = (standings: SourceCore['standings'], teams: SourceCore['teams']) =>
+    standings.length === teams.length && teams.every(team => standings.some(standing => standing.teamId === team.id));
 
 /**
  * The playoffs as Fantrax's settings and schedule have them, with the standings' playoff team and bye counts. They

@@ -54,14 +54,37 @@ function league(options: { played?: number } = {}): MemoryState {
     };
 }
 
+const CAPTURED = iso(during(5));
+/**
+ * Week 6, with the public API down and a saved snapshot from the middle of week 5. Since that capture the website's
+ * standings have counted week 5, fx1 has replaced p9 with p2, and fx2 has overtaken fx1.
+ */
+function staleLeague(): MemoryState {
+    const state = league({ played: 4 });
+    state.saved = structuredClone(state.fantrax);
+    state.savedIsStale = true;
+    state.saved.core.fetchedAt = CAPTURED;
+    for (const scores of Object.values(state.saved.scores)) scores.fetchedAt = CAPTURED;
+    state.saved.scores = { 4: state.saved.scores[4], 5: state.saved.scores[5] };
+    state.saved.scores[5].matchups[0].away.score = 1;
+    const { core, scores, leaders } = state.fantrax;
+    core.fetchedAt = iso(during(6));
+    for (const week of Object.values(scores)) week.fetchedAt = core.fetchedAt;
+    leaders.players[0].points = 60;
+    core.standings.forEach((standing, index) => Object.assign(standing, { record: '5-0-0', rank: [2, 1][index] ?? index + 1 }));
+    core.rosters.fx1[1] = { id: 'p2', position: 'D', status: 'ACTIVE' };
+    state.down.add('core');
+    return state;
+}
+
 function setup(t: TestContext, state = league()) {
     const warnings: string[] = [];
     t.mock.method(console, 'warn', (...args: unknown[]) => { warnings.push(args.map(String).join(' ')); });
     t.mock.method(console, 'error', () => {});
     let now = during(5);
     const live = createLiveSeason(createMemorySource(state), { now: () => now });
-    const season = async (options: { now?: number; fresh?: boolean } = {}) => {
-        const result = await live.getLiveSeason({ now: options.now ?? now, fresh: options.fresh });
+    const season = async (options: { now?: number; fresh?: boolean; allowStale?: boolean } = {}) => {
+        const result = await live.getLiveSeason({ ...options, now: options.now ?? now });
         assert.equal(result.status, 'available');
         return (result as { value: LiveSeason }).value;
     };
@@ -340,6 +363,100 @@ test('the whole live season is unavailable when the core snapshot cannot be load
     state.down.add('core');
     const { live } = setup(t, state);
     assert.deepEqual(await live.getLiveSeason({ now: during(5) }), { status: 'unavailable', fantraxLeagueId: 'league27' });
+});
+
+test('a stale saved snapshot leaves the live season unavailable to every caller that does not allow a stale one', async t => {
+    const { live } = setup(t, staleLeague());
+    const now = during(6);
+    const unavailable = { status: 'unavailable', fantraxLeagueId: 'league27' };
+    assert.deepEqual(await live.getLiveSeason({ now }), unavailable);
+    assert.deepEqual(await live.getLiveSeason({ now, fresh: true, allowStale: true }), unavailable, 'a fresh read is never stale');
+    await assert.rejects(live.getWeekScores(4), /core is down/);
+    await assert.rejects(live.setWeekFinal(5, true), /core is down/);
+});
+
+test('a caller that allows a stale season gets the saved rosters and schedule with the website\'s standings, leaders and stats', async t => {
+    const live = await setup(t, staleLeague()).season({ now: during(6), allowStale: true });
+    assert.deepEqual([live.stale, live.fetchedAt], [{ capturedAt: CAPTURED }, iso(during(6))]);
+    assert.deepEqual(live.standings.rows.slice(0, 3).map(row => [row.team.name, row.rank, row.record]),
+        [['Franchise 2', 1, '5-0-0'], ['Franchise 1', 2, '5-0-0'], ['Franchise 3', 3, '5-0-0']]);
+    assert.deepEqual(live.teams[1].players.map(player => player.name), ['Connor McDavid', 'Goalie Rookie'], 'as captured');
+    assert.deepEqual([live.currentWeek.number, live.currentWeek.matchups.length, live.weeks[4].phase], [6, 4, 'final']);
+    assert.equal(live.leaders.status === 'available' && live.leaders.value.players[0].points, 60);
+    assert.equal(live.rosterStats.status, 'available');
+});
+
+test('a stale season keeps the saved standings, and their time, when the website\'s fail or are not for exactly its teams', async t => {
+    const down = staleLeague();
+    down.down.add('standings');
+    const missing = staleLeague();
+    missing.fantrax.core.standings.pop();
+    const replaced = staleLeague();
+    replaced.fantrax.core.standings[7].teamId = 'fx9';
+    for (const state of [down, missing, replaced]) {
+        const live = await setup(t, state).season({ now: during(6), allowStale: true });
+        assert.deepEqual([live.fetchedAt, live.standings.rows[0].team.name, live.standings.rows[0].record], [CAPTURED, 'Franchise 1', '4-0-0']);
+    }
+});
+
+test('a stale season never shows a player ID as a name', async t => {
+    const dropped = staleLeague();
+    delete dropped.fantrax.core.players.p9;
+    const one = await setup(t, dropped).season({ now: during(6), allowStale: true });
+    assert.deepEqual(one.teams[1].players.map(player => [player.name, player.position]), [['Connor McDavid', 'C'], ['Unknown player', 'G']]);
+    const none = staleLeague();
+    none.down.add('players');
+    const live = await setup(t, none).season({ now: during(6), allowStale: true });
+    assert.ok(live.teams.length === 8 && live.teams.every(team => !team.players.length), 'no rosters without their players\' names');
+});
+
+test('a stale season shows leaders and roster stats only from the website', async t => {
+    const state = staleLeague();
+    state.down.add('leaders').add('rosterStats');
+    const live = await setup(t, state).season({ now: during(6), allowStale: true });
+    assert.deepEqual([live.leaders.status, live.rosterStats.status], ['unavailable', 'unavailable']);
+});
+
+test('a stale season shows a finished week\'s scores only when they were fetched after it ended', async t => {
+    const state = staleLeague();
+    const { live, setNow } = setup(t, state);
+    const score = async (week: number) => (await live.getWeekScores(week, { allowStale: true }))?.matchups[0].away.score;
+    setNow(during(6));
+    assert.equal(await score(5), 15, 'week 5 was captured partway through, so its scores are read again');
+    state.down.add('scores');
+    assert.equal(await score(4), 14, 'week 4 was captured after it ended');
+    await assert.rejects(score(5), /scores is down/);
+    state.down.delete('scores');
+    state.fantrax.scores[5].fetchedAt = CAPTURED;
+    await assert.rejects(score(5), /before the week ended/, 'nor are partial scores from another cache');
+    await assert.rejects(live.getWeekScores(99, { allowStale: true }), RangeError);
+    assert.equal(await live.getWeekScores(7, { allowStale: true }), null);
+});
+
+test('the scores of a week in progress are unavailable in a stale season unless Fantrax answers for them', async t => {
+    const state = staleLeague();
+    state.down.add('scores');
+    // Later in week 5 itself: the saved scores are for this week, and still partial.
+    const { season } = setup(t, state);
+    assert.equal((await season({ now: during(5, 6), allowStale: true })).scores.status, 'unavailable');
+    state.down.delete('scores');
+    const live = await season({ now: during(5, 6), allowStale: true });
+    assert.equal(live.scores.status === 'available' && live.scores.value?.matchups[0].away.score, 15);
+});
+
+test('allowing a stale season changes nothing while Fantrax answers, or without a saved snapshot', async t => {
+    const answering = staleLeague();
+    answering.down.clear();
+    const { live, season, setNow } = setup(t, answering);
+    setNow(during(6));
+    const options = { now: during(6) };
+    const allowed = await season({ ...options, allowStale: true });
+    assert.equal(allowed.stale, null);
+    assert.deepEqual(allowed, await season(options));
+    assert.deepEqual(await live.getWeekScores(5, { allowStale: true }), await live.getWeekScores(5));
+    const empty = staleLeague();
+    empty.saved = null;
+    assert.deepEqual(await setup(t, empty).live.getLiveSeason({ ...options, allowStale: true }), { status: 'unavailable', fantraxLeagueId: 'league27' });
 });
 
 test('fresh reads skip the saved snapshot', async t => {

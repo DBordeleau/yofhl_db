@@ -1,7 +1,7 @@
 import type { StudioPlayer, StudioTeam } from '../teams';
 import type { PlayerRef } from '../script';
 import type { SnapshotDiagnostic } from '../player-snapshot';
-import { createFantraxClient, playerName, readCore, toWeekScores, type Fetcher, type SourceCore, type SourceWeek as Period } from '../../fantrax/fantrax-client';
+import { createFantraxClient, playerName, readCore, toWeekScores, withoutApiKey, type Fetcher, type SourceCore, type SourceWeek as Period } from '../../fantrax/fantrax-client';
 import { createNhl } from '../../nhl/create-nhl';
 import { seasonLabel } from '../../seasons';
 import { eraFor, liveFantraxLeague, type Franchise, type LeagueConfig } from '../../../scripts/db/lib/league-config';
@@ -45,13 +45,13 @@ export interface FactPacket {
 
 const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
 
-/** Wraps the capture's fetcher: each response that comes back OK becomes a source, in request order, timed at its arrival. */
+/** Wraps the capture's fetcher: each response that comes back OK becomes a source, in request order, timed at its arrival. A packet is saved and read by agents, so a source's URL never carries the Fantrax API key. */
 function sourceRecorder(fetcher: Fetcher) {
     const requests: (Source | null)[] = [];
     const recording: Fetcher = async (url, init) => {
         const slot = requests.push(null) - 1;
         const response = await fetcher(url, init);
-        if (response.ok) requests[slot] = { url, fetchedAt: new Date().toISOString() };
+        if (response.ok) requests[slot] = { url: withoutApiKey(url), fetchedAt: new Date().toISOString() };
         return response;
     };
     return { fetcher: recording, sources: () => requests.filter((source): source is Source => source !== null) };
