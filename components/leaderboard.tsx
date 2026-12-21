@@ -60,6 +60,7 @@ const Leaderboard: FC<LeaderboardProps> = ({ mode, position, q, data, seasonRang
             : 'border-line-strong bg-white text-ink-soft hover:border-rink-blue hover:text-rink-blue'
         }`;
 
+    const tableKey = `${mode}-${position}-${data.page}-${q}`;
     const modeLabel = MODES.find((m) => m.slug === mode)?.label ?? 'All-Time';
 
     return (
@@ -112,10 +113,11 @@ const Leaderboard: FC<LeaderboardProps> = ({ mode, position, q, data, seasonRang
 
             <div className={`mx-auto max-w-board transition-opacity duration-200 3xl:mx-0 3xl:max-w-none ${pending ? 'opacity-60' : ''}`} aria-busy={pending}>
                 <StatTable
+                    key={tableKey} // a header sort covers one page, so the next page opens in rank order
                     mode={mode}
                     topPlayers={data.rows}
                     currentPage={data.page}
-                    animationKey={`${mode}-${position}-${data.page}-${q}`}
+                    animationKey={tableKey}
                     footer={
                         data.pages > 1 ? (
                             <PaginationControls
