@@ -225,7 +225,7 @@ try {
         assert.equal(wrapped.status, 308, `wrapped player ID expected 308, got ${wrapped.status}`);
         assert.equal(wrapped.headers.get('location'), '/player/003fj');
 
-        for (const p of ['/teams/stats', "/awards/Prime_Minister's_Trophy", '/player/003fj/opengraph-image', '/coachs-corner/2027-week-6-recap/opengraph-image', '/coachs-corner/coachs_corner_theme.mp3']) {
+        for (const p of ['/teams/stats', "/awards/Prime_Minister's_Trophy", '/awards/Prime_Ministers_Trophy', '/awards/Prime_Minister%E2%80%99s_Trophy', '/player/003fj/opengraph-image', '/coachs-corner/2027-week-6-recap/opengraph-image', '/coachs-corner/coachs_corner_theme.mp3']) {
             const res = await fetch(`${base}${p}`);
             await res.arrayBuffer();
             assert.equal(res.status, 200, `${p} expected 200, got ${res.status}`);

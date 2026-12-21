@@ -32,6 +32,9 @@ test('a known param reaches its page on a visit and on an in-app navigation', as
         '/awards/Jagr_Cup',
         "/awards/Prime_Minister's_Trophy",
         '/awards/Prime_Minister%27s_Trophy',
+        '/awards/Prime_Ministers_Trophy',
+        '/awards/Prime_Minister’s_Trophy',
+        '/awards/Prime_Minister%E2%80%99s_Trophy',
         '/coachs-corner/2027-week-6-recap',
     ];
     assert.deepEqual(known.flatMap(navigations).filter(path => rewritten(regexes, path)), []);
