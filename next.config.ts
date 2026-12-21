@@ -18,11 +18,10 @@ const franchiseIds = leagueConfig.franchises.map(f => String(f.id));
 const firstSeason = Math.min(...leagueConfig.franchises.flatMap(f => f.eras.map(e => e.from)));
 const lastSeason = Math.max(firstSeason, ...Object.keys(leagueConfig.seasons ?? {}).map(Number).filter(Number.isInteger));
 const seasonYears = Array.from({ length: lastSeason - firstSeason + 1 }, (_, i) => String(firstSeason + i));
-const awardSlugs = AWARD_CATALOGUE.flatMap(award => {
-  const slug = awardSlug(award.name);
-  const encoded = slug.replace(/'/g, '%27');
-  return encoded === slug ? [slug] : [slug, encoded];
-});
+// findAward ignores apostrophes, so an award's address passes with a straight one, a curly one or none.
+const apostrophes = ["'", '%27', '’', '%E2%80%99', ''];
+const awardSlugs = [...new Set(AWARD_CATALOGUE.flatMap(award =>
+  apostrophes.map(apostrophe => awardSlug(award.name).replace(/'/g, apostrophe))))];
 
 const nextConfig: NextConfig = {
   async headers() {
