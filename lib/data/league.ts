@@ -24,6 +24,7 @@ export interface BannerSeason {
 }
 
 export interface LeaderRow {
+    rank?: number; // place in the leaderboard's position and season, whatever the search
     ID: string;
     Player: string;
     Position: string;
@@ -194,11 +195,14 @@ async function queryAllTimeLeaderboard(position: string, page: number, q: string
     const data = await rows<LeaderRow & { total: number }>(sql`
         select pc.player_id as "ID", pc.name as "Player", array_to_string(pc.positions, ', ') as "Position",
                pc.total_fpts::float8 as "FPts", pc.fpg::float8 as "FPG", pc.championships as "ChampionshipsWon",
-               count(*) over ()::int as total
-        from league.player_careers pc
-        where (${pos}::text is null or ${pos}::text = any(pc.positions))
-          and (${search}::text is null or pc.name ilike ${search}::text)
-        order by pc.total_fpts desc, pc.player_id
+               pc.rank, count(*) over ()::int as total
+        from (
+            select *, row_number() over (order by total_fpts desc, player_id)::int as rank
+            from league.player_careers
+            where ${pos}::text is null or ${pos}::text = any(positions)
+        ) pc
+        where ${search}::text is null or pc.name ilike ${search}::text
+        order by pc.rank
         limit ${PAGE_SIZE} offset ${(page - 1) * PAGE_SIZE}`);
     const total = data[0]?.total ?? 0;
     return { rows: data.map(withoutTotal), page, total, pages: Math.max(1, Math.ceil(total / PAGE_SIZE)) };
@@ -227,15 +231,18 @@ async function querySingleSeasonLeaderboard(position: string, page: number, q: s
                t.name as "teamName", t.logo as "teamLogo",
                (select count(*)::int from league.awards a where a.player_id = ps.player_id and a.season_year = ps.season_year) as awards,
                exists (select 1 from league.championship_rosters c where c.player_id = ps.player_id and c.season_year = ps.season_year) as "Champion",
-               count(*) over ()::int as total
-        from league.player_seasons ps
+               ps.rank, count(*) over ()::int as total
+        from (
+            select *, row_number() over (order by fpts desc, player_id, season_year)::int as rank
+            from league.player_seasons
+            where fpts > 0
+              and (${season}::int is null or season_year = ${season})
+              and (${pos}::text is null or ${pos}::text = any(positions))
+        ) ps
         join league.players p on p.id = ps.player_id
         left join league.season_teams t on t.team_season_id = ps.team_season_id
-        where ps.fpts > 0
-          and (${season}::int is null or ps.season_year = ${season})
-          and (${pos}::text is null or ${pos}::text = any(ps.positions))
-          and (${search}::text is null or p.name ilike ${search}::text)
-        order by ps.fpts desc, ps.player_id, ps.season_year
+        where ${search}::text is null or p.name ilike ${search}::text
+        order by ps.rank
         limit ${PAGE_SIZE} offset ${(page - 1) * PAGE_SIZE}`);
     const total = data[0]?.total ?? 0;
     return {

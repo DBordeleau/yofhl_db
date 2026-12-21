@@ -80,9 +80,10 @@ export default function HeaderSearch({ onOpen }: { onOpen: () => void }) {
         restoringFocus.current = false;
     }
     function choose() {
-        const result = enough && results[selected < 0 ? 0 : selected];
-        if (!result) return;
-        close(); input.current?.blur(); router.push(result.href);
+        if (!enough) return;
+        // with no result to open, because they are still loading or there are none, go to the full search page
+        const result = results[selected < 0 ? 0 : selected];
+        close(); input.current?.blur(); router.push(result?.href ?? href);
     }
     function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
         if (event.nativeEvent.isComposing) return;
