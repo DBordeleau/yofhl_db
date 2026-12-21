@@ -373,7 +373,7 @@ export function createLiveSeason(source: LiveSeasonSource, options: { now?: () =
     const refreshLiveSeason = (): Promise<CapturedSeason> => source.capture();
 
     /**
-     * For the evening cron: nothing to do once the live season is a frozen season and the next season hasn't been
+     * For the scheduled refreshes: nothing to do once the live season is a frozen season and the next season hasn't been
      * opened, which is answered from cache with no Fantrax request or query; otherwise a refresh, published only
      * if the capture changed.
      */

@@ -112,7 +112,7 @@ Test file patterns: `*.test.ts` `*.test.mjs`
 - Module: the Fantrax refresh's schedule.
 - Interface: `scheduledRefreshTime`, called with a UTC slot and a date.
 - Path: `lib/fantrax/`
-- Covers: which UTC cron slot is the evening refresh in summer, in winter and on both clock-change days, since every scheduled slot sent through the cron route runs a whole Fantrax refresh.
+- Covers: which UTC cron slots are the evening and overnight refreshes in summer, in winter and on both clock-change days, and that none can arrive before its time, since every scheduled slot sent through the cron route runs a whole Fantrax refresh.
 - Misses: whether the cron route skips the other slots.
 - Seam builder: none. Each test states its inputs inline.
 
