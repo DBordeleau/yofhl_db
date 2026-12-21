@@ -8,15 +8,18 @@ test('an award is found by its ID, name or label', () => {
     assert.equal(findAward('Teemu Selanne Trophy')?.id, 'teemu-selanne');
 });
 
-test('finding an award ignores case and accents', () => {
+test('finding an award ignores case, accents and apostrophes', () => {
     assert.equal(findAward('HASEK TROPHY')?.id, 'hasek');
     assert.equal(findAward('Hašek Trophy')?.id, 'hasek');
     assert.equal(findAward('Prime Minister’s Trophy')?.id, 'prime-minister');
+    assert.equal(findAward("Prime Minister's Trophy")?.id, 'prime-minister');
+    assert.equal(findAward('Prime Ministers Trophy')?.id, 'prime-minister');
 });
 
 test('an award is found by its URL slug', () => {
     assert.equal(findAward('Wayne_Gretzky_Award')?.id, 'wayne-gretzky');
     assert.equal(findAward("Prime_Minister%27s_Trophy")?.id, 'prime-minister');
+    assert.equal(findAward('Prime_Ministers_Trophy')?.id, 'prime-minister');
 });
 
 test('finding an award treats underscores, hyphens and spaces alike', () => {
@@ -28,7 +31,6 @@ test('finding an award treats underscores, hyphens and spaces alike', () => {
 
 test('finding an award compares everything else exactly', () => {
     assert.equal(findAward('jagrcup'), undefined);
-    assert.equal(findAward('Prime Ministers Trophy'), undefined);
     assert.equal(findAward('Hasek Trophy!'), undefined);
     assert.equal(findAward('Jagr  Cup'), undefined);
 });
