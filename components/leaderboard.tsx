@@ -1,6 +1,6 @@
 'use client';
 
-import { FC, MouseEvent, useEffect, useRef, useState, useTransition } from 'react';
+import { FC, useEffect, useRef, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import AwardLegend from '@/components/award-legend';
@@ -49,7 +49,15 @@ const Leaderboard: FC<LeaderboardProps> = ({ mode, position, q, data, seasonRang
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [searchInput]);
 
-    const navLink = (href: string) => (e: MouseEvent) => {
+    // a search cleared or changed from outside the box, such as by a header link, replaces what the box holds
+    useEffect(() => {
+        if (pending || q === lastQuery.current) return;
+        lastQuery.current = q;
+        setSearchInput(q);
+    }, [q, pending]);
+
+    // onNavigate skips ctrl, cmd and shift clicks, so the browser opens those in a new tab or window
+    const navLink = (href: string) => (e: { preventDefault: () => void }) => {
         e.preventDefault();
         go(href);
     };
@@ -75,7 +83,7 @@ const Leaderboard: FC<LeaderboardProps> = ({ mode, position, q, data, seasonRang
                                 <Link
                                     key={m.slug}
                                     href={href}
-                                    onClick={navLink(href)}
+                                    onNavigate={navLink(href)}
                                     className={`inline-flex min-h-11 items-center rounded-xl px-[18px] text-[15px] font-bold transition-colors ${mode === m.slug ? 'bg-white text-ink shadow-[0_1px_2px_rgba(18,24,46,.12),0_0_0_1px_#DCE5EE]' : 'text-ink-muted hover:text-ink'}`}
                                     aria-current={mode === m.slug ? 'page' : undefined}
                                 >
@@ -95,7 +103,7 @@ const Leaderboard: FC<LeaderboardProps> = ({ mode, position, q, data, seasonRang
                                     <Link
                                         key={pos}
                                         href={href}
-                                        onClick={navLink(href)}
+                                        onNavigate={navLink(href)}
                                         className={pill(position === pos.toLowerCase())}
                                         aria-current={position === pos.toLowerCase() ? 'page' : undefined}
                                     >
