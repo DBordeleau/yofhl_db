@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -56,4 +58,59 @@ test('a path under an excluded directory is still narrower than that directory',
         }
     }
     assert.ok(excluded.includes('lib/coachs-corner/goldens/'), 'the goldens should still be excluded');
+});
+
+// The script run for real by bash, in a throwaway git repository, as Vercel runs
+// it: from the repository root with the base in VERCEL_GIT_PREVIOUS_SHA.
+
+const scriptPath = join(dirname(fileURLToPath(import.meta.url)), 'vercel-ignore-build.sh');
+
+const gitEnv = {
+    ...process.env,
+    GIT_AUTHOR_NAME: 'Test',
+    GIT_AUTHOR_EMAIL: 'test@example.com',
+    GIT_COMMITTER_NAME: 'Test',
+    GIT_COMMITTER_EMAIL: 'test@example.com',
+};
+
+/** A git repository with one commit, removed when the test ends. */
+function scratchRepo(t) {
+    const dir = mkdtempSync(join(tmpdir(), 'vercel-ignore-build-'));
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    const git = (...args) => execFileSync('git', ['-c', 'commit.gpgsign=false', ...args], {
+        cwd: dir, env: gitEnv, encoding: 'utf8',
+    }).trim();
+    git('init', '-q');
+    const commitFile = (path, text) => {
+        mkdirSync(join(dir, dirname(path)), { recursive: true });
+        writeFileSync(join(dir, path), text);
+        git('add', '-A');
+        git('commit', '-q', '-m', `Change ${path}`);
+        return git('rev-parse', 'HEAD');
+    };
+    commitFile('lib/league.ts', 'export const league = 1;\n');
+    /** The script's exit code against `base`. */
+    const ignoreStep = (base) => spawnSync('bash', [scriptPath.replaceAll('\\', '/')], {
+        cwd: dir, env: { ...gitEnv, VERCEL_GIT_PREVIOUS_SHA: base }, encoding: 'utf8',
+    }).status;
+    return { git, commitFile, ignoreStep };
+}
+
+test('a redeploy of the commit already deployed builds', (t) => {
+    const repo = scratchRepo(t);
+    assert.equal(repo.ignoreStep(repo.git('rev-parse', 'HEAD')), 1);
+});
+
+test('a push that changes only docs since the base skips the build', (t) => {
+    const repo = scratchRepo(t);
+    const base = repo.git('rev-parse', 'HEAD');
+    repo.commitFile('docs/data.md', 'Notes.\n');
+    assert.equal(repo.ignoreStep(base), 0);
+});
+
+test('a push that changes a build input since the base builds', (t) => {
+    const repo = scratchRepo(t);
+    const base = repo.git('rev-parse', 'HEAD');
+    repo.commitFile('lib/league.ts', 'export const league = 2;\n');
+    assert.equal(repo.ignoreStep(base), 1);
 });
