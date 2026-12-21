@@ -63,11 +63,24 @@ export const getPublishedEpisodes = cached(async (): Promise<EpisodeSummary[]> =
     return [...found, { id: p.id, slug: p.slug, title: p.title, season: p.season, week: p.week, durationMs: p.durationMs, publishedAt: p.publishedAt }];
 }, 'coachs-corner-episodes-v6', [COACHS_CORNER_TAG]);
 
-export const getPublishedEpisode = cached(async (slug: string): Promise<Episode | null> => {
+class NotFoundError extends Error {}
+
+const getCachedPublishedEpisode = cached(async (slug: string): Promise<Episode> => {
     const [row] = await rows<Episode>(sql`select ${summary}, script, ${snapshots} from league.coachs_corner_episodes where slug = ${slug} limit 1`);
     if (row?.publishedAt) return row;
-    return slug === PILOT_SLUG ? pilot() : null;
-}, 'coachs-corner-episode-v9', slug => [episodeTag(slug)]);
+    if (slug === PILOT_SLUG) return pilot();
+    throw new NotFoundError();
+}, 'coachs-corner-episode-v10', slug => [episodeTag(slug)]);
+
+export async function getPublishedEpisode(slug: string): Promise<Episode | null> {
+    const episodes = await getPublishedEpisodes();
+    if (!episodes.some(episode => episode.slug === slug)) return null;
+    try { return await getCachedPublishedEpisode(slug); }
+    catch (error) {
+        if (error instanceof NotFoundError) return null;
+        throw error;
+    }
+}
 
 // ---------- admin ----------
 

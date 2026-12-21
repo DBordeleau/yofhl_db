@@ -68,6 +68,16 @@ test('publishing and real Next data caching against disposable Postgres', async 
         await client.exec('alter table league.episodes_temporarily_missing rename to coachs_corner_episodes');
         assert.equal((await data.getPublishedEpisodes()).length, 1, 'successful empty archive falls back to pilot');
     });
+    await t.test('unknown episode slugs write no Data Cache entries and run no queries once the archive is warm', async () => {
+        await data.getPublishedEpisodes();
+        const keysBefore = new Set(league.cacheEntries().keys());
+        const queriesBefore = league.queries();
+        for (const slug of ['not-an-episode-3', 'made-up-slug', 'another-missing-week']) {
+            assert.equal(await data.getPublishedEpisode(slug), null);
+        }
+        assert.deepEqual([...league.cacheEntries().keys()], [...keysBefore], 'unknown slugs leave Data Cache keys unchanged');
+        assert.equal(league.queries(), queriesBefore, 'unknown slugs do not query Postgres once the published list is warm');
+    });
     await t.test('invalid publication and reserved URLs never write; invalid drafts can be saved', async () => {
         const before = league.queries();
         assert.ok('error' in await saveEpisodeRecord({ id: null, slug: 'bad', script: 'unfinished', publish: true }));
@@ -381,6 +391,7 @@ test('publishing and real Next data caching against disposable Postgres', async 
         const script = flashingBack('Week seventy-two', 72, [['[flashback: week 70]', 'team Scythes "Back then"']], { cue: 'team Harvest' });
         const published = apply(await saveEpisodeRecord({ id: null, slug: 'flashback-cut', script, publish: true }));
         assert.deepEqual(published.notices, [], 'every flashback cut can be drawn');
+        await data.getPublishedEpisodes();
         const before = league.queries();
         const episode = await aired('flashback-cut');
         assert.equal(league.queries(), before + 1, 'the flashback snapshots come with the episode');

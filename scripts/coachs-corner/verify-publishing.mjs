@@ -75,7 +75,7 @@ try {
     for (const file of ['package.json', 'package-lock.json', 'tsconfig.json', 'next-env.d.ts', 'next.config.ts', 'postcss.config.mjs', 'tailwind.config.ts', '.eslintrc.js']) {
         await cp(path.join(root, file), path.join(scratch, file));
     }
-    for (const dir of ['node_modules', 'public']) await symlink(path.join(root, dir), path.join(scratch, dir), process.platform === 'win32' ? 'junction' : 'dir');
+    for (const dir of ['node_modules', 'public', 'assets']) await symlink(path.join(root, dir), path.join(scratch, dir), process.platform === 'win32' ? 'junction' : 'dir');
     const driver = path.join(scratch, 'lib/data/db.ts');
     await writeFile(driver, (await readFile(driver, 'utf8')).replace("import { neon }", "import { neon, neonConfig }")
         .replace('let db:', `neonConfig.fetchEndpoint = () => 'http://127.0.0.1:${bridge.address().port}/sql';\n\nlet db:`));
@@ -233,11 +233,19 @@ export default function ArtReview() {
         assert.equal((await get('integration-renamed')).response.status, 404);
         assert.doesNotMatch((await get()).text, /Republished title/);
     });
-    await check('a failed cold request recovers without cache invalidation', async () => {
+    await check('a failed cold request recovers without cache invalidation, and unknown slugs stay 404 while warm', async () => {
+        const created = await action('saveEpisode', [{ id: null, slug: 'outage-test', script: screenplay('Outage recovery'), publish: true }]);
+        assert.ok(created.value?.id, created.body);
         failQueries = true;
         assert.equal((await get('outage-test')).response.status, 500);
         failQueries = false;
-        assert.equal((await get('outage-test')).response.status, 404);
+        const recovered = await get('outage-test');
+        assert.equal(recovered.response.status, 200);
+        assert.match(recovered.text, /Outage recovery/);
+        failQueries = true;
+        assert.equal((await get('not-an-episode-3')).response.status, 404);
+        failQueries = false;
+        await action('deleteEpisode', [created.value.id]);
     });
     await check('hashed media is immutable for a year, supports ranges/304; source URLs remain mutable', async () => {
         const media = JSON.parse(await readFile(path.join(root, 'lib/coachs-corner/media.json'), 'utf8'));

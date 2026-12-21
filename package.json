@@ -41,7 +41,8 @@
     "coachs:assets": "node scripts/coachs-corner/assets.mjs",
     "prebuild": "npm run coachs:assets",
     "predev": "npm run coachs:assets",
-    "test:coachs:production": "node scripts/coachs-corner/verify-publishing.mjs"
+    "test:coachs:production": "node scripts/coachs-corner/verify-publishing.mjs",
+    "test:routes:production": "node scripts/verify-dynamic-routes.mjs"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.0",
