@@ -119,12 +119,12 @@ export const AWARDS: readonly (AwardDefinition & { image: string })[] =
 const safeDecode = (value: string) => {
     try { return decodeURIComponent(value); } catch { return value; }
 };
-// lowercase, accents dropped, an underscore, hyphen or space each the same separator; nothing else is loosened
-const normalize = (name: string) => name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[_\-\s]/g, ' ');
+// lowercase, accents and apostrophes dropped, an underscore, hyphen or space each the same separator; nothing else is loosened
+const normalize = (name: string) => name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/['’]/g, '').replace(/[_\-\s]/g, ' ');
 
 /**
- * the catalogue award with this ID, name, label or URL slug (URL-decoded), ignoring case and accents and treating
- * underscores, hyphens and spaces alike; anything else must match exactly
+ * the catalogue award with this ID, name, label or URL slug (URL-decoded), ignoring case, accents and apostrophes and
+ * treating underscores, hyphens and spaces alike; anything else must match exactly
  */
 export function findAward(slugOrName: string): AwardDefinition | undefined {
     const key = normalize(safeDecode(slugOrName));
