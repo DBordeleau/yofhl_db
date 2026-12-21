@@ -71,7 +71,7 @@ try {
     bridge.listen(0, '127.0.0.1');
     await once(bridge, 'listening');
     await generateAssets(root);
-    for (const dir of ['app', 'components', 'db', 'league', 'lib', 'scripts']) await cp(path.join(root, dir), path.join(scratch, dir), { recursive: true });
+    for (const dir of ['app', 'assets/fonts', 'components', 'db', 'league', 'lib', 'scripts']) await cp(path.join(root, dir), path.join(scratch, dir), { recursive: true });
     for (const file of ['package.json', 'package-lock.json', 'tsconfig.json', 'next-env.d.ts', 'next.config.ts', 'postcss.config.mjs', 'tailwind.config.ts', '.eslintrc.js']) {
         await cp(path.join(root, file), path.join(scratch, file));
     }
