@@ -1,0 +1,352 @@
+{
+  "title": "Christmas 2026: Don Cherry Christmas patchwork suit",
+  "createdDate": "2026-12-21",
+  "method": "built-in image_gen.imagegen",
+  "transparentBackground": true,
+  "canvas": [
+    1254,
+    1254
+  ],
+  "master": "don-christmas-default.png",
+  "clothingReference": {
+    "description": "Owner-supplied photograph of Don Cherry in his Christmas patchwork suit",
+    "localReference": "local/coachs-corner/wardrobes/christmas-2026/christmas-reference.png",
+    "referenceSha256": "42a95a0d7fe412ee4810e28453b2c5cd0261ea096702b138e5a86b8df59bad41",
+    "adaptation": "Red, navy, evergreen and ivory stitched patches with snowflakes, stockings, bells, holly and a snowman, plus a scarlet tie, adapted to the same illustrated robot construction, including the existing pocket square and lapel microphone. The photograph stays local."
+  },
+  "assets": [
+    {
+      "id": "don-christmas-default",
+      "useCase": "identity-preserve",
+      "prompt": "Use case: identity-preserve. Coach's Corner animated character, one transparent PNG master. Input 1 is the exact robot EDIT TARGET and defines every contour, canvas anchor, expression, outline, hand clasp, pose, shape and lighting. Input 2 is CLOTHING INSPIRATION ONLY: Don Cherry's real Christmas suit. Re-dress the robot in a Christmas jacket matching the photo's distinctive large stitched patchwork of dark navy, evergreen and vivid scarlet, printed with ivory snowmen, white-cuffed scarlet stockings, gold snowflakes, paired golden bells with red bows, and holly. Adapt to the illustrated robot's exact jacket construction. Use a fixed, memorable motif arrangement: screen-left upper shoulder dark green patch with small gold bell; screen-left lapel navy with a white snowman high on it and scarlet cuffed stocking below; screen-left lower sleeve evergreen with a large gold snowflake; screen-right lapel evergreen with red holly berries, screen-right breast navy with large scarlet white-cuffed stocking below the pocket; screen-right sleeve scarlet/green/navy patchwork with gold bells and a red bow. Same motif positions follow the material folds. Make the tie bright solid scarlet with subtle woven tonal texture. Keep exact existing tall white shirt collar, white cuffs, white pocket square and SINGLE black lapel mic in identical position. Do not add boutonniere, pin, hat, accessory or prop. Preserve the original robot's head, swept white metal hair, connected white moustache and goatee, cyan eyes, silver body, hand details, closed mouth, proportions, pose, ink outlines and polished cel-shaded art exactly. Keep full original square untrimmed 1254x1254 canvas, scale, margins and silhouette. Transparent alpha around the whole character and all arm gaps, no desk, environment, shadow plane, text or extra objects. One character only. This specific jacket will be the canonical wardrobe reference for fourteen matching pose edits.",
+      "references": [
+        "assets/coachs-corner/robots-v2/don-default.png",
+        "local/coachs-corner/wardrobes/christmas-2026/christmas-reference.png"
+      ],
+      "referenceSha256": [
+        "807ab028f0532c75b35664da9e5271e11a07f38adb4cf8326f685be6f37f3d70",
+        "42a95a0d7fe412ee4810e28453b2c5cd0261ea096702b138e5a86b8df59bad41"
+      ],
+      "generatedSource": "C:\\Users\\13435\\.codex\\generated_images\\01a29998-ec5e-7753-afda-2e7b753a9419\\exec-8cb69779-352f-4b4f-ab3a-a753f52e2d60.png",
+      "output": "assets/coachs-corner/robots-v2/don-christmas-default.png",
+      "sha256": "7b967f419268fa930bd387a9ec14038e050847655ca6b8813cddab7f0553d3ad",
+      "iterations": 1,
+      "postprocessing": "Original generated 1254 by 1254 RGBA PNG preserved byte-for-byte. WebP quality 94 at 1254 and 640 pixels; AVIF uses the existing coachs:assets recipe."
+    },
+    {
+      "id": "don-christmas-talk",
+      "useCase": "identity-preserve",
+      "prompt": "Use case: identity-preserve. Transparent Coach's Corner 1254x1254 PNG. Image 1 exact EDIT TARGET: Christmas Don default. Image 2 mouth geometry reference only: normal Don talk. Modify ONLY the narrow mouth and moving jaw/beard inside image 1's face to match the second image's open black mechanical mouth geometry. Exact same mouth position, width and alignment, connected white moustache and goatee. Preserve the complete Christmas image 1 pixel-for-pixel everywhere else: every clothing patch seam, gold bell, snowman, stocking, holly, tie, pocket square, mic, cuffs, metal hands, eyes, brows, hair, alpha and margins. The show switches between these two frames at high speed and overlays the open face on the closed body. Do not redraw anything else, do not move head, no new objects. True transparency, full untrimmed identical canvas.",
+      "references": [
+        "local/coachs-corner/wardrobes/christmas-2026/don-christmas-default.png",
+        "assets/coachs-corner/robots-v2/don-talk.png"
+      ],
+      "referenceSha256": [
+        "7b967f419268fa930bd387a9ec14038e050847655ca6b8813cddab7f0553d3ad",
+        "9b5bcebb624d3fdff0dfc1539fe7b662f1098a59e90ecffad83d0882609e5389"
+      ],
+      "generatedSource": "C:\\Users\\13435\\.codex\\generated_images\\01a29998-ec5e-7753-afda-2e7b753a9419\\exec-39a19fc9-1b23-42a9-b16c-7afb364e0e0f.png",
+      "output": "assets/coachs-corner/robots-v2/don-christmas-talk.png",
+      "sha256": "9771263cea7ea930da10fc320246f032b32c1e6559bdedaa3590c59c95938145",
+      "iterations": 1,
+      "postprocessing": "Original generated 1254 by 1254 RGBA PNG preserved byte-for-byte. WebP quality 94 at 1254 and 640 pixels; AVIF uses the existing coachs:assets recipe."
+    },
+    {
+      "id": "don-christmas-point",
+      "useCase": "identity-preserve",
+      "prompt": "Use case: identity-preserve. ONE new transparent 1254 by 1254 square animated character master for Coach's Corner. Image 1 is the EXACT EDIT TARGET, geometry, expression, hand pose, crop and anatomy. Image 2 is the canonical CHRISTMAS WARDROBE reference. Replace ONLY Image 1's red floral jacket fabric and navy striped tie with exactly Image 2's Christmas jacket and solid bright red woven tie. The garments are the SAME physical garments in each animated pose. Match the continuity of actual patches: screen-left shoulder single gold bell on forest green field with red shoulder panel; cream and navy patchwork down upper arm and large gold snowflake on green lower sleeve, red patch near cuff; screen-left navy lapel with small snowman in dark top hat and red scarf, ONE red stocking with ivory cuff directly below, red/green/cream patchwork side panel, partly occluded lower snowflake. Screen-right lapel green with the exact gold-edged holly leaves and three red berries beside the same black lavalier mic; screen-right upper shoulder navy above green; white pocket square and red stocking on navy breast below it; screen-right sleeve paired gold bells with red bow on red upper fabric, green/navy/red lower patchwork. Keep the stitched black patch borders, weave detail, scale, colors and motif positions and counts fixed. When an arm rises the patches rotate and bend physically with the sleeve. Preserve exactly Image 1's polished silver humanoid robot, cyan eyes, metallic plates, white swept hair, white connected moustache and goatee, expression, hand anatomy, tall white collar, same white cuff and cufflink, pocket square, single black microphone, head height, shoulder anchors, neutral lighting, outlined cel-shaded rendering, subject footprint, framing and square transparent margins. True alpha transparency everywhere outside the figure, including gap adjacent to raised arm; no desk, chair, background, floor, text, extra objects, new accessories or border. Exact pose: tilted stern head, CLOSED mouth, screen-right arm raised with pointing index finger and resting screen-left hand. Match Image 1 exactly.",
+      "references": [
+        "assets/coachs-corner/robots-v2/don-point.png",
+        "local/coachs-corner/wardrobes/christmas-2026/don-christmas-default.png"
+      ],
+      "referenceSha256": [
+        "9c61376cf87f14a79b542d604e30ff80157b071c4ad1ed4fa2a18bf27db617c2",
+        "7b967f419268fa930bd387a9ec14038e050847655ca6b8813cddab7f0553d3ad"
+      ],
+      "generatedSource": "C:\\Users\\13435\\.codex\\generated_images\\01a2999b-70d4-7dc2-b19c-d21ef7dd9d6f\\exec-864edc73-fd29-483f-bf06-dfb15681a9b3.png",
+      "output": "assets/coachs-corner/robots-v2/don-christmas-point.png",
+      "sha256": "6d9b1fdab8d0dd7a43ce22b87d730b89fdd6da1910ec4f988e7bbda02346430f",
+      "iterations": 1,
+      "postprocessing": "Original generated 1254 by 1254 RGBA PNG preserved byte-for-byte. WebP quality 94 at 1254 and 640 pixels; AVIF uses the existing coachs:assets recipe."
+    },
+    {
+      "id": "don-christmas-point-talk",
+      "useCase": "precise-object-edit",
+      "prompt": "Use case: precise-object-edit. Asset: ONE transparent full-square 1254 by 1254 animation cel for Coach's Corner. Image 1 is the EXACT Christmas pose to edit. Image 2 is the existing normal-suit OPEN MOUTH reference for an identical gesture. In Image 1 edit ONLY the mouth aperture and immediately adjoining lower jaw plates so the mouth opens identically to Image 2. The entire image outside this small facial area should remain pixel-identical to Image 1, including identical silhouette and square untrimmed framing, robotic head position, eyebrows, cyan eyes, nose, white swept hair, cheek plates, connected white moustache and pointed goatee, fingers, hands, cuffs, shoulders, jacket cloth folds, patch borders, collar, tie, single black lapel mic and pocket square. Absolutely preserve the same arrangement and size of every Christmas motif (bells, snowman, stockings, holly, snowflakes) and every colored patch in the exact locations in Image 1. Do not introduce any other movement, scaling, new lines, artifacts, accessories, desk or scenery. Remain a true transparent alpha PNG everywhere outside the robot and between raised arm and torso. This is the mouth-open counterpart for the animation of Image 1. The mouth opens in the same angular black mechanical aperture of Image 2, while the stern face and pointing finger exactly match Image 1.",
+      "references": [
+        "local/coachs-corner/wardrobes/christmas-2026/don-christmas-point.png",
+        "assets/coachs-corner/robots-v2/don-point-talk.png"
+      ],
+      "referenceSha256": [
+        "6d9b1fdab8d0dd7a43ce22b87d730b89fdd6da1910ec4f988e7bbda02346430f",
+        "cc72d00121c0d1bfb8791c21e03fb5ca918414c54579349894e05dfe8a2f9ceb"
+      ],
+      "generatedSource": "C:\\Users\\13435\\.codex\\generated_images\\01a2999b-70d4-7dc2-b19c-d21ef7dd9d6f\\exec-cf66c2ff-62b2-4750-aedc-5e02a0cd3703.png",
+      "output": "assets/coachs-corner/robots-v2/don-christmas-point-talk.png",
+      "sha256": "1bdb107d3f602e8ef04ada3e036bb698dc8b87bb1c629ecf7c6472a9c874d0a3",
+      "iterations": 1,
+      "postprocessing": "Original generated 1254 by 1254 RGBA PNG preserved byte-for-byte. WebP quality 94 at 1254 and 640 pixels; AVIF uses the existing coachs:assets recipe."
+    },
+    {
+      "id": "don-christmas-angry-talk",
+      "useCase": "identity-preserve",
+      "prompt": "Use case: identity-preserve. Asset type: one transparent 1254 by 1254 untrimmed square animated character PNG master for Coach's Corner. Image 1 is the EXACT EDIT TARGET, the approved-design Christmas Don robot. Image 2 is HEAD EXPRESSION AND GEOMETRY REFERENCE ONLY from the existing same robot pose.\nChange only Image 1's face and head expression to precisely match Image 2: Don's irate open-mouth expression, with slanted cyan eye-bars and strongly V-shaped furrowed white brow plates, lowered open mechanical jaw and deep dark rectangular mechanical mouth cavity exactly as Image 2. The metallic moustache connects to the broad white goatee.\nThis is an animation frame. LOCK and preserve every pixel possible outside head. Keep Image 1's exact overall silhouette, canvas, position, shoulders, scale, lighting, silver arms, fingers, clasp, white shirt collar and cuffs, red tie, white pocket square, one black lapel microphone, and all Christmas jacket fabric details. It must be identically consistent with Image 1 in all pose-independent details and alignment. Copy Image 1's actual unchanged fabric: exact placement/scale of green/navy/scarlet/off-white patchwork pieces and black blanket stitches, gold bell on left shoulder, snowman above red stocking on left lapel, two gold snowflakes below on left, holly on right lapel beside the single existing black mic, white pocket square, red stocking beneath pocket, gold twin bells and red bow on right upper sleeve. Do not redraw, restyle, reposition or add any motif or accessory. Do not incorporate any floral clothing from Image 2. Head anatomy and lighting remain Image 1 except the specific expression and matching head angle/jaw position in Image 2. Same polished cel-shaded detailing. No props, no desk, chair, scenery, text, watermark, no mirror. True transparent alpha background and all gaps, preserve original square canvas and margins. One pose only.",
+      "references": [
+        "local/coachs-corner/wardrobes/christmas-2026/don-christmas-default.png",
+        "assets/coachs-corner/robots-v2/don-angry-talk.png"
+      ],
+      "referenceSha256": [
+        "7b967f419268fa930bd387a9ec14038e050847655ca6b8813cddab7f0553d3ad",
+        "db4099f9a8386c0a3c2e030bc3ce4848a9013b3ffcad6aca0c17b7de4750d9b3"
+      ],
+      "generatedSource": "C:\\Users\\13435\\.codex\\generated_images\\01a2999b-9a2f-72c2-a51b-d76b60bd95af\\exec-fb5d43fc-682e-4105-ab1b-f38d7af8e7e9.png",
+      "output": "assets/coachs-corner/robots-v2/don-christmas-angry-talk.png",
+      "sha256": "157bc718ae9e3766479673f29da10c3b99d0c8bbfc110ab8eb381ee6d3d12b40",
+      "iterations": 1,
+      "postprocessing": "Original generated 1254 by 1254 RGBA PNG preserved byte-for-byte. WebP quality 94 at 1254 and 640 pixels; AVIF uses the existing coachs:assets recipe."
+    },
+    {
+      "id": "don-christmas-surprised",
+      "useCase": "identity-preserve",
+      "prompt": "Use case: identity-preserve. Asset type: one transparent 1254 by 1254 untrimmed square animated character PNG master for Coach's Corner. Image 1 is the EXACT EDIT TARGET, the approved-design Christmas Don robot. Image 2 is HEAD EXPRESSION AND GEOMETRY REFERENCE ONLY from the existing same robot pose.\nChange only Image 1's face and head expression to precisely match Image 2: Don's surprised open-mouth expression, with round brightly cyan eyes, upward raised angular white brows and deep dark rectangular mechanical mouth cavity exactly as Image 2. The metallic moustache connects to the broad white goatee.\nThis is an animation frame. LOCK and preserve every pixel possible outside head. Keep Image 1's exact overall silhouette, canvas, position, shoulders, scale, lighting, silver arms, fingers, clasp, white shirt collar and cuffs, red tie, white pocket square, one black lapel microphone, and all Christmas jacket fabric details. It must be identically consistent with Image 1 in all pose-independent details and alignment. Copy Image 1's actual unchanged fabric: exact placement/scale of green/navy/scarlet/off-white patchwork pieces and black blanket stitches, gold bell on left shoulder, snowman above red stocking on left lapel, two gold snowflakes below on left, holly on right lapel beside the single existing black mic, white pocket square, red stocking beneath pocket, gold twin bells and red bow on right upper sleeve. Do not redraw, restyle, reposition or add any motif or accessory. Do not incorporate any floral clothing from Image 2. Head anatomy and lighting remain Image 1 except the specific expression and matching head angle/jaw position in Image 2. Same polished cel-shaded detailing. No props, no desk, chair, scenery, text, watermark, no mirror. True transparent alpha background and all gaps, preserve original square canvas and margins. One pose only.",
+      "references": [
+        "local/coachs-corner/wardrobes/christmas-2026/don-christmas-default.png",
+        "assets/coachs-corner/robots-v2/don-surprised.png"
+      ],
+      "referenceSha256": [
+        "7b967f419268fa930bd387a9ec14038e050847655ca6b8813cddab7f0553d3ad",
+        "72b618b8e079770fd93272d1de1ee3c135fc945461051e63e02144da79f00bb0"
+      ],
+      "generatedSource": "C:\\Users\\13435\\.codex\\generated_images\\01a2999b-9a2f-72c2-a51b-d76b60bd95af\\exec-4e118a8d-dc54-4be6-bc7c-860c3a7640a2.png",
+      "output": "assets/coachs-corner/robots-v2/don-christmas-surprised.png",
+      "sha256": "78b76e2f87ebdb21282108303c2e2cb83653366ca98c816afdb11564986f336a",
+      "iterations": 1,
+      "postprocessing": "Original generated 1254 by 1254 RGBA PNG preserved byte-for-byte. WebP quality 94 at 1254 and 640 pixels; AVIF uses the existing coachs:assets recipe."
+    },
+    {
+      "id": "don-christmas-stare",
+      "useCase": "identity-preserve",
+      "prompt": "Use case: identity-preserve. Asset type: one transparent 1254 by 1254 untrimmed square animated character PNG master for Coach's Corner. Image 1 is the EXACT EDIT TARGET, the approved-design Christmas Don robot. Image 2 is HEAD EXPRESSION AND GEOMETRY REFERENCE ONLY from the existing same robot pose.\nChange only Image 1's face and head expression to precisely match Image 2: Don's restrained silent hard stare toward screen-right, with closed mouth and narrowed cyan eye bars moved toward screen-right. Head rotates slightly toward screen-right, as Image 2 precisely. Preserve the metallic white connected moustache and broad goatee.\nThis is an animation frame. LOCK and preserve every pixel possible outside head. Keep Image 1's exact overall silhouette, canvas, position, shoulders, scale, lighting, silver arms, fingers, clasp, white shirt collar and cuffs, red tie, white pocket square, one black lapel microphone, and all Christmas jacket fabric details. It must be identically consistent with Image 1 in all pose-independent details and alignment. Copy Image 1's actual unchanged fabric: exact placement/scale of green/navy/scarlet/off-white patchwork pieces and black blanket stitches, gold bell on left shoulder, snowman above red stocking on left lapel, two gold snowflakes below on left, holly on right lapel beside the single existing black mic, white pocket square, red stocking beneath pocket, gold twin bells and red bow on right upper sleeve. Do not redraw, restyle, reposition or add any motif or accessory. Do not incorporate any floral clothing from Image 2. Head anatomy and lighting remain Image 1 except the specific expression and matching head angle/jaw position in Image 2. Same polished cel-shaded detailing. No props, no desk, chair, scenery, text, watermark, no mirror. True transparent alpha background and all gaps, preserve original square canvas and margins. One pose only.",
+      "references": [
+        "local/coachs-corner/wardrobes/christmas-2026/don-christmas-default.png",
+        "assets/coachs-corner/robots-v2/don-stare.png"
+      ],
+      "referenceSha256": [
+        "7b967f419268fa930bd387a9ec14038e050847655ca6b8813cddab7f0553d3ad",
+        "d43783ec4e3453271ccdd09be7b911cc5143ecf4607865689e7dfca85b9a0817"
+      ],
+      "generatedSource": "C:\\Users\\13435\\.codex\\generated_images\\01a2999b-9a2f-72c2-a51b-d76b60bd95af\\exec-8f0db666-fc00-4e1d-8b4d-0e704e1580e5.png",
+      "output": "assets/coachs-corner/robots-v2/don-christmas-stare.png",
+      "sha256": "f62df0455dd16042e9d358d705430eee8443e176ac8a671f64ecee433fdf2b5d",
+      "iterations": 1,
+      "postprocessing": "Original generated 1254 by 1254 RGBA PNG preserved byte-for-byte. WebP quality 94 at 1254 and 640 pixels; AVIF uses the existing coachs:assets recipe."
+    },
+    {
+      "id": "don-christmas-pause",
+      "useCase": "identity-preserve",
+      "prompt": "Use case: identity-preserve. Asset type: one transparent 1254 by 1254 untrimmed square animated character PNG master for Coach's Corner. Image 1 is the EXACT EDIT TARGET, the approved-design Christmas Don robot. Image 2 is HEAD EXPRESSION AND GEOMETRY REFERENCE ONLY from the existing same robot pose.\nChange only Image 1's face and head expression to precisely match Image 2: Don's subdued silent pause, looking down slightly, with small cyan eye bars lowered in the sockets, asymmetrical raised white brow plates, closed mouth and lowered nose/chin, as Image 2 precisely. Preserve the metallic white connected moustache and broad goatee.\nThis is an animation frame. LOCK and preserve every pixel possible outside head. Keep Image 1's exact overall silhouette, canvas, position, shoulders, scale, lighting, silver arms, fingers, clasp, white shirt collar and cuffs, red tie, white pocket square, one black lapel microphone, and all Christmas jacket fabric details. It must be identically consistent with Image 1 in all pose-independent details and alignment. Copy Image 1's actual unchanged fabric: exact placement/scale of green/navy/scarlet/off-white patchwork pieces and black blanket stitches, gold bell on left shoulder, snowman above red stocking on left lapel, two gold snowflakes below on left, holly on right lapel beside the single existing black mic, white pocket square, red stocking beneath pocket, gold twin bells and red bow on right upper sleeve. Do not redraw, restyle, reposition or add any motif or accessory. Do not incorporate any floral clothing from Image 2. Head anatomy and lighting remain Image 1 except the specific expression and matching head angle/jaw position in Image 2. Same polished cel-shaded detailing. No props, no desk, chair, scenery, text, watermark, no mirror. True transparent alpha background and all gaps, preserve original square canvas and margins. One pose only.",
+      "references": [
+        "local/coachs-corner/wardrobes/christmas-2026/don-christmas-default.png",
+        "assets/coachs-corner/robots-v2/don-pause.png"
+      ],
+      "referenceSha256": [
+        "7b967f419268fa930bd387a9ec14038e050847655ca6b8813cddab7f0553d3ad",
+        "d01a68ecf2db36875541ea560877f7d22ca50becfe29e8625518ba640856e75d"
+      ],
+      "generatedSource": "C:\\Users\\13435\\.codex\\generated_images\\01a2999b-9a2f-72c2-a51b-d76b60bd95af\\exec-0c3bc01c-2f19-494e-881e-ef0d707892f1.png",
+      "output": "assets/coachs-corner/robots-v2/don-christmas-pause.png",
+      "sha256": "1b2b7d54b2d5b3fdb6f938f7fc6b663c9acfd4e41d361364d0ab1a5defca51c1",
+      "iterations": 1,
+      "postprocessing": "Original generated 1254 by 1254 RGBA PNG preserved byte-for-byte. WebP quality 94 at 1254 and 640 pixels; AVIF uses the existing coachs:assets recipe."
+    },
+    {
+      "id": "don-christmas-tie-adjust",
+      "useCase": "identity-preserve",
+      "prompt": "Use case: identity-preserve. Production sprite for animated Coach's Corner. First reference image is the exact existing normal-suit tie-adjust pose: use its head, expression, facial geometry, hands, silhouette, pose, square untrimmed framing, scale, camera angle, collar, white shirt cuffs and pocket-square geometry as the edit target. Second reference image is the canonical Christmas-suit default master: garment reference, same robot and same outfit to transfer onto the target. Replace only the jacket fabric and necktie of the first reference with exactly the same jacket and red tie in the second reference. Don tilts his head down and slightly to his right; the raised screen-left hand grips his necktie knot, exactly as in the normal pose. Resting screen-right hand and cuff stay where shown. The black lapel microphone remains clipped exactly beside the holly on the right lapel. Where the arm crosses the chest, it realistically occludes part of the snowman or stocking; preserve the underlying patches. Maintain the exact layout of colorful sewn patches, stitch edges, symbols and textile texture in the canonical master. The same large green upper screen-left shoulder rectangle has one golden bell, a cream patch directly below, then one large gold snowflake on the dark green upper sleeve; left chest lapel has the same navy fabric, one white snowman with black hat and red scarf followed below by one red stocking with white cuff; lower left chest has the same golden snowflake in green patch. Screen-right lapel has a green patch with the same three red holly berries and leaves; navy patch under folded white pocket square holds one red stocking; one pair of golden bells tied with red bow sits in the red upper-right sleeve patch. Preserve patch colors, proportions, exact motif arrangement, attachment locations and stitches, adapting only the wrinkles and physical occlusion required by the arm position. The tie is solid woven scarlet, with the same tied knot. Do not add any motifs, decorations, different pockets, duplicate props, accessories, or facial modifications beyond the specified pose. Keep head and hands silver and ivory with connected moustache/goatee and cyan eyes, exact camera angle and margins. Crisp detailed digital cel-shaded illustration; transparent RGBA background including between arms, no shadow plane, table, background or extra objects; 1254 x 1254 square matching the references.",
+      "references": [
+        "assets/coachs-corner/robots-v2/don-tie-adjust.png",
+        "local/coachs-corner/wardrobes/christmas-2026/don-christmas-default.png"
+      ],
+      "referenceSha256": [
+        "ff5faad17be6bbaac0b981cac006cc10ceb92bd5733dd30610048d09370927d5",
+        "7b967f419268fa930bd387a9ec14038e050847655ca6b8813cddab7f0553d3ad"
+      ],
+      "generatedSource": "C:\\Users\\13435\\.codex\\generated_images\\01a2999b-bad6-7553-a9c7-5188ccbe8437\\exec-aba87e44-23fe-41ed-a66c-04d9780e0003.png",
+      "output": "assets/coachs-corner/robots-v2/don-christmas-tie-adjust.png",
+      "sha256": "04ec9bb6ff0555273f92980d9c020445a98d4c99f5ee6a7397cfa81699ba6094",
+      "iterations": 1,
+      "postprocessing": "Original generated 1254 by 1254 RGBA PNG preserved byte-for-byte. WebP quality 94 at 1254 and 640 pixels; AVIF uses the existing coachs:assets recipe."
+    },
+    {
+      "id": "don-christmas-lean-camera",
+      "useCase": "identity-preserve",
+      "prompt": "Use case: identity-preserve. One transparent Coach's Corner character PNG 1254x1254. Image 1 is the exact EDIT TARGET for the leaned-in frontal geometry, face, mouth, anatomy, scale, silhouette and hands. Image 2 is canonical Christmas wardrobe reference. Re-dress only Image 1's jacket and tie with EXACTLY the same jacket as Image 2, continuous fabric mapped onto the frontal pose. Keep all patch motifs in the same garment-relative positions: gold bell on upper screen-left evergreen shoulder, ivory band below, navy screen-left lapel snowman above red stocking, gold snowflakes on green patches at screen-left elbow and lower torso, green screen-right lapel holly and single black existing mic, navy patch on screen-right breast with white pocket square above a scarlet stocking, double gold bells with red bow on scarlet screen-right outer sleeve. Match the red, evergreen, navy and ivory patchwork layout, black stitches and fine woven texture. Keep scarlet tie identical, white collar and cuffs. Each patch/object travels with its garment surface. Preserve exact normal lean-camera robot, centered face looking directly forward with stern eyes and open mouth, same swept hair, connected white moustache and broad white goatee, shoulders and clasped hands, untrimmed full canvas. No props or new accessories, no backdrop desk or shadow plane. True alpha.",
+      "references": [
+        "assets/coachs-corner/robots-v2/don-lean-camera.png",
+        "local/coachs-corner/wardrobes/christmas-2026/don-christmas-default.png"
+      ],
+      "referenceSha256": [
+        "d8eae64585bb451c4dcd31c845af70631aec7aeb7ccc62d2b18d771c839b3045",
+        "7b967f419268fa930bd387a9ec14038e050847655ca6b8813cddab7f0553d3ad"
+      ],
+      "generatedSource": "C:\\Users\\13435\\.codex\\generated_images\\01a29998-ec5e-7753-afda-2e7b753a9419\\exec-b2423484-58c2-4e6a-8019-d4aed13a8b87.png",
+      "output": "assets/coachs-corner/robots-v2/don-christmas-lean-camera.png",
+      "sha256": "31cb1e02595a90d15e9c917355ad9be2fd5b25272ead11b111eb88d80fa40566",
+      "iterations": 1,
+      "postprocessing": "Original generated 1254 by 1254 RGBA PNG preserved byte-for-byte. WebP quality 94 at 1254 and 640 pixels; AVIF uses the existing coachs:assets recipe."
+    },
+    {
+      "id": "don-christmas-mic-remove",
+      "useCase": "identity-preserve",
+      "prompt": "Identity-preserve, extremely localized edit of first sprite. Reference 1 is the existing Christmas-suit mic-remove pose and reference 2 is the Christmas master with the correct jacket print placement. Change ONLY the holly fabric emblem on the green screen-right lapel of reference 1: it was accidentally shifted down. Restore the emblem to exactly where it is on reference 2, high up just below the lapel notch at approx x800–920, y680–800; the red berries and green leaves must naturally be partly hidden behind the raised silver hand and held microphone wherever those objects overlap that spot. Draw ONLY the visible portions of that same emblem. Erase the incorrect, lower emblem at x770–880, y800–900 and restore plain green cloth in that area. Match the master garment's green-to-navy seam location on this lapel near y850 when visible. Absolutely preserve all other pixels of reference 1 including the face, mouth, eyes, unchanged hand pose, single removed microphone and curved wire, pocket square, shirt, tie, red stocking, bells, left shoulder bell, snowman, left stocking, snowflakes, seams outside this tiny region, cuffs, head size, framing and background alpha. Exact same 1254 x 1254 RGBA transparent square. No other changes.",
+      "references": [
+        "C:/Users/13435/.codex/generated_images/01a2999b-bad6-7553-a9c7-5188ccbe8437/exec-83f02c50-5624-4e11-b5f9-7388eee33754.png",
+        "local/coachs-corner/wardrobes/christmas-2026/don-christmas-default.png"
+      ],
+      "referenceSha256": [
+        "0dcde73a72f4a10d09998b5755e15383f2d7d4482cdc3dea4941d588a7247fb2",
+        "7b967f419268fa930bd387a9ec14038e050847655ca6b8813cddab7f0553d3ad"
+      ],
+      "generatedSource": "C:\\Users\\13435\\.codex\\generated_images\\01a2999b-bad6-7553-a9c7-5188ccbe8437\\exec-8ecc6cc1-c835-4e96-8c65-b4049f20ec77.png",
+      "output": "assets/coachs-corner/robots-v2/don-christmas-mic-remove.png",
+      "sha256": "a0b6af9a6d27864b6f036b38b440194f8298a8cde5e8e0de7bb1712644f5a1cd",
+      "iterations": 2,
+      "postprocessing": "Original generated 1254 by 1254 RGBA PNG preserved byte-for-byte. WebP quality 94 at 1254 and 640 pixels; AVIF uses the existing coachs:assets recipe.",
+      "attempts": [
+        {
+          "prompt": "Use case: identity-preserve. Production sprite for animated Coach's Corner. First reference image is the exact existing normal-suit mic-remove pose: use its head, expression, facial geometry, hands, silhouette, pose, square untrimmed framing, scale, camera angle, collar, white shirt cuffs and pocket-square geometry as the edit target. Second reference image is the canonical Christmas-suit default master: garment reference, same robot and same outfit to transfer onto the target. Replace only the jacket fabric and necktie of the first reference with exactly the same jacket and red tie in the second reference. Don tilts his head slightly down; the screen-right hand holds his single removed black lapel microphone with its short curved black cable exactly as in the normal pose. The screen-left hand rests on the desk line. Keep the holly and right lapel patchwork, but leave the lapel where the microphone came off empty. No second microphone. The raised arm naturally occludes the pocket square, lower stocking and/or sleeve pattern only where it actually crosses them. Maintain the exact layout of colorful sewn patches, stitch edges, symbols and textile texture in the canonical master. The same large green upper screen-left shoulder rectangle has one golden bell, a cream patch directly below, then one large gold snowflake on the dark green upper sleeve; left chest lapel has the same navy fabric, one white snowman with black hat and red scarf followed below by one red stocking with white cuff; lower left chest has the same golden snowflake in green patch. Screen-right lapel has a green patch with the same three red holly berries and leaves; navy patch under folded white pocket square holds one red stocking; one pair of golden bells tied with red bow sits in the red upper-right sleeve patch. Preserve patch colors, proportions, exact motif arrangement, attachment locations and stitches, adapting only the wrinkles and physical occlusion required by the arm position. The tie is solid woven scarlet, with the same tied knot. Do not add any motifs, decorations, different pockets, duplicate props, accessories, or facial modifications beyond the specified pose. Keep head and hands silver and ivory with connected moustache/goatee and cyan eyes, exact camera angle and margins. Crisp detailed digital cel-shaded illustration; transparent RGBA background including between arms, no shadow plane, table, background or extra objects; 1254 x 1254 square matching the references.",
+          "references": [
+            "assets/coachs-corner/robots-v2/don-mic-remove.png",
+            "local/coachs-corner/wardrobes/christmas-2026/don-christmas-default.png"
+          ],
+          "referenceSha256": [
+            "966ae154fae82913de86712e61b0b35055cc9cf0736db79c4a6568730b53876b",
+            "7b967f419268fa930bd387a9ec14038e050847655ca6b8813cddab7f0553d3ad"
+          ],
+          "generatedSource": "C:\\Users\\13435\\.codex\\generated_images\\01a2999b-bad6-7553-a9c7-5188ccbe8437\\exec-83f02c50-5624-4e11-b5f9-7388eee33754.png",
+          "selected": false
+        },
+        {
+          "prompt": "Identity-preserve, extremely localized edit of first sprite. Reference 1 is the existing Christmas-suit mic-remove pose and reference 2 is the Christmas master with the correct jacket print placement. Change ONLY the holly fabric emblem on the green screen-right lapel of reference 1: it was accidentally shifted down. Restore the emblem to exactly where it is on reference 2, high up just below the lapel notch at approx x800–920, y680–800; the red berries and green leaves must naturally be partly hidden behind the raised silver hand and held microphone wherever those objects overlap that spot. Draw ONLY the visible portions of that same emblem. Erase the incorrect, lower emblem at x770–880, y800–900 and restore plain green cloth in that area. Match the master garment's green-to-navy seam location on this lapel near y850 when visible. Absolutely preserve all other pixels of reference 1 including the face, mouth, eyes, unchanged hand pose, single removed microphone and curved wire, pocket square, shirt, tie, red stocking, bells, left shoulder bell, snowman, left stocking, snowflakes, seams outside this tiny region, cuffs, head size, framing and background alpha. Exact same 1254 x 1254 RGBA transparent square. No other changes.",
+          "references": [
+            "C:/Users/13435/.codex/generated_images/01a2999b-bad6-7553-a9c7-5188ccbe8437/exec-83f02c50-5624-4e11-b5f9-7388eee33754.png",
+            "local/coachs-corner/wardrobes/christmas-2026/don-christmas-default.png"
+          ],
+          "referenceSha256": [
+            "0dcde73a72f4a10d09998b5755e15383f2d7d4482cdc3dea4941d588a7247fb2",
+            "7b967f419268fa930bd387a9ec14038e050847655ca6b8813cddab7f0553d3ad"
+          ],
+          "generatedSource": "C:\\Users\\13435\\.codex\\generated_images\\01a2999b-bad6-7553-a9c7-5188ccbe8437\\exec-8ecc6cc1-c835-4e96-8c65-b4049f20ec77.png",
+          "selected": true
+        }
+      ]
+    },
+    {
+      "id": "don-christmas-thumbs-up",
+      "useCase": "identity-preserve",
+      "prompt": "Use case: identity-preserve. ONE new transparent 1254 by 1254 square animated character master for Coach's Corner. Image 1 is the EXACT EDIT TARGET, geometry, expression, hand pose, crop and anatomy. Image 2 is the canonical CHRISTMAS WARDROBE reference. Replace ONLY Image 1's red floral jacket fabric and navy striped tie with exactly Image 2's Christmas jacket and solid bright red woven tie. The garments are the SAME physical garments in each animated pose. Match the continuity of actual patches: screen-left shoulder single gold bell on forest green field with red shoulder panel; cream and navy patchwork down upper arm and large gold snowflake on green lower sleeve, red patch near cuff; screen-left navy lapel with small snowman in dark top hat and red scarf, ONE red stocking with ivory cuff directly below, red/green/cream patchwork side panel, partly occluded lower snowflake. Screen-right lapel green with the exact gold-edged holly leaves and three red berries beside the same black lavalier mic; screen-right upper shoulder navy above green; white pocket square and red stocking on navy breast below it; screen-right sleeve paired gold bells with red bow on red upper fabric, green/navy/red lower patchwork. Keep the stitched black patch borders, weave detail, scale, colors and motif positions and counts fixed. When an arm rises the patches rotate and bend physically with the sleeve. Preserve exactly Image 1's polished silver humanoid robot, cyan eyes, metallic plates, white swept hair, white connected moustache and goatee, expression, hand anatomy, tall white collar, same white cuff and cufflink, pocket square, single black microphone, head height, shoulder anchors, neutral lighting, outlined cel-shaded rendering, subject footprint, framing and square transparent margins. True alpha transparency everywhere outside the figure, including gap adjacent to raised arm; no desk, chair, background, floor, text, extra objects, new accessories or border. Exact pose: happy cyan crescent eyes and broad CLOSED toothy smile, raised screen-right hand shows a thumbs-up, screen-left hand rests low. Match Image 1 exactly.",
+      "references": [
+        "assets/coachs-corner/robots-v2/don-thumbs-up.png",
+        "local/coachs-corner/wardrobes/christmas-2026/don-christmas-default.png"
+      ],
+      "referenceSha256": [
+        "4c334c4bd97ba3e832680cf665db335652ab89b8373df23cf8c54668751f5917",
+        "7b967f419268fa930bd387a9ec14038e050847655ca6b8813cddab7f0553d3ad"
+      ],
+      "generatedSource": "C:\\Users\\13435\\.codex\\generated_images\\01a2999b-70d4-7dc2-b19c-d21ef7dd9d6f\\exec-247a1eb4-9115-4334-81f2-412ee4faaded.png",
+      "output": "assets/coachs-corner/robots-v2/don-christmas-thumbs-up.png",
+      "sha256": "d93370ab254c56dd5fbd947ea525f1b51ce6ccd1c080adbd04925e01122d1747",
+      "iterations": 1,
+      "postprocessing": "Original generated 1254 by 1254 RGBA PNG preserved byte-for-byte. WebP quality 94 at 1254 and 640 pixels; AVIF uses the existing coachs:assets recipe."
+    },
+    {
+      "id": "don-christmas-thumbs-up-talk",
+      "useCase": "precise-object-edit",
+      "prompt": "Use case: precise-object-edit. Asset: ONE transparent full-square 1254 by 1254 animation cel for Coach's Corner. Image 1 is the EXACT Christmas pose to edit. Image 2 is the existing normal-suit OPEN MOUTH reference for an identical gesture. In Image 1 edit ONLY the mouth aperture and immediately adjoining lower jaw plates so the mouth opens identically to Image 2. The entire image outside this small facial area should remain pixel-identical to Image 1, including identical silhouette and square untrimmed framing, robotic head position, eyebrows, cyan eyes, nose, white swept hair, cheek plates, connected white moustache and pointed goatee, fingers, hands, cuffs, shoulders, jacket cloth folds, patch borders, collar, tie, single black lapel mic and pocket square. Absolutely preserve the same arrangement and size of every Christmas motif (bells, snowman, stockings, holly, snowflakes) and every colored patch in the exact locations in Image 1. Do not introduce any other movement, scaling, new lines, artifacts, accessories, desk or scenery. Remain a true transparent alpha PNG everywhere outside the robot and between raised arm and torso. This is the mouth-open counterpart for the animation of Image 1. The smiling mouth opens in the same black curved aperture of Image 2, while happy cyan crescent eyes and raised thumb exactly match Image 1.",
+      "references": [
+        "local/coachs-corner/wardrobes/christmas-2026/don-christmas-thumbs-up.png",
+        "assets/coachs-corner/robots-v2/don-thumbs-up-talk.png"
+      ],
+      "referenceSha256": [
+        "d93370ab254c56dd5fbd947ea525f1b51ce6ccd1c080adbd04925e01122d1747",
+        "2f15d57f359dbeb16b1fcb43d2d661b64419d3f93583e0d3dfb1e1c5a256058b"
+      ],
+      "generatedSource": "C:\\Users\\13435\\.codex\\generated_images\\01a2999b-70d4-7dc2-b19c-d21ef7dd9d6f\\exec-a22568a1-14ff-44a1-b8c1-3ae50795cf14.png",
+      "output": "assets/coachs-corner/robots-v2/don-christmas-thumbs-up-talk.png",
+      "sha256": "6afcfea63a3a71a794fb6427623f7b4bee329bcfa3192c5a83e02c92dfe7d009",
+      "iterations": 1,
+      "postprocessing": "Original generated 1254 by 1254 RGBA PNG preserved byte-for-byte. WebP quality 94 at 1254 and 640 pixels; AVIF uses the existing coachs:assets recipe."
+    },
+    {
+      "id": "don-christmas-desk-pound",
+      "useCase": "identity-preserve",
+      "prompt": "Use case: identity-preserve. Production sprite for animated Coach's Corner. First reference image is the exact existing normal-suit desk-pound pose: use its head, expression, facial geometry, hands, silhouette, pose, square untrimmed framing, scale, camera angle, collar, white shirt cuffs and pocket-square geometry as the edit target. Second reference image is the canonical Christmas-suit default master: garment reference, same robot and same outfit to transfer onto the target. Replace only the jacket fabric and necktie of the first reference with exactly the same jacket and red tie in the second reference. Don's screen-left hand is closed into a fist with its bottom aligned at the baseline as if it has just struck an unseen desk; his screen-right hand is relaxed and rests at the baseline. Use the exact angry narrowed cyan eyes, mouth closed, head angle and fist placement of the normal pose. This is the contact pose with both arms low. Maintain the exact layout of colorful sewn patches, stitch edges, symbols and textile texture in the canonical master. The same large green upper screen-left shoulder rectangle has one golden bell, a cream patch directly below, then one large gold snowflake on the dark green upper sleeve; left chest lapel has the same navy fabric, one white snowman with black hat and red scarf followed below by one red stocking with white cuff; lower left chest has the same golden snowflake in green patch. Screen-right lapel has a green patch with the same three red holly berries and leaves; navy patch under folded white pocket square holds one red stocking; one pair of golden bells tied with red bow sits in the red upper-right sleeve patch. Preserve patch colors, proportions, exact motif arrangement, attachment locations and stitches, adapting only the wrinkles and physical occlusion required by the arm position. The tie is solid woven scarlet, with the same tied knot. Do not add any motifs, decorations, different pockets, duplicate props, accessories, or facial modifications beyond the specified pose. Keep head and hands silver and ivory with connected moustache/goatee and cyan eyes, exact camera angle and margins. Crisp detailed digital cel-shaded illustration; transparent RGBA background including between arms, no shadow plane, table, background or extra objects; 1254 x 1254 square matching the references.",
+      "references": [
+        "assets/coachs-corner/robots-v2/don-desk-pound.png",
+        "local/coachs-corner/wardrobes/christmas-2026/don-christmas-default.png"
+      ],
+      "referenceSha256": [
+        "557c354fe8a3a07e307557f55fb22efdde57c742bc1197119f60ddd31968f4dd",
+        "7b967f419268fa930bd387a9ec14038e050847655ca6b8813cddab7f0553d3ad"
+      ],
+      "generatedSource": "C:\\Users\\13435\\.codex\\generated_images\\01a2999b-bad6-7553-a9c7-5188ccbe8437\\exec-400450bf-2e20-4b7f-9b5b-65d4a8403e65.png",
+      "output": "assets/coachs-corner/robots-v2/don-christmas-desk-pound.png",
+      "sha256": "01d03822a65394181916317b611e5f59e84533d99ad3f328d027a1325383394f",
+      "iterations": 1,
+      "postprocessing": "Original generated 1254 by 1254 RGBA PNG preserved byte-for-byte. WebP quality 94 at 1254 and 640 pixels; AVIF uses the existing coachs:assets recipe."
+    },
+    {
+      "id": "don-christmas-desk-pound-ready",
+      "useCase": "identity-preserve",
+      "prompt": "Identity-preserve edit: EXACT GEOMETRY TARGET is image 1, the existing normal Don desk-pound-ready sprite. Repaint only its red floral suit and striped tie, transferring the identical Christmas garment pattern from image 2 (Christmas desk-pound contact) and image 3 (Christmas master). Absolutely preserve image 1's pose pixels, body silhouette, head, expression, white collared shirt and cuffs, single clipped black microphone, scale, right resting hand and especially slightly raised left fist. The fist occupies exactly the geometry reference's rectangle around x275–550, y825–1080; it is NOT raised near the snowman’s face. Maintain image 2's torso and right sleeve Christmas pattern as exactly as possible, as these are stationary when the fist moves. Preserve every same garment motif and its location relative to image 2: left shoulder single gold bell, cream patch underneath, left upper sleeve gold snowflake on green, navy left lapel snowman above red stocking, green lower-left torso snowflake, red woven tie, green right lapel gold-outlined holly with three red berries alongside the clipped mic, navy pocket patch, folded white square, red stocking below it, red upper-right patch with twin gold bells tied with red bow. Match red, navy, evergreen, cream textile stitches and pattern placement precisely; adjust ONLY left forearm fabric folds and visible motif occlusion to accommodate the matching pose. No new decoration or other changes. Exact framing, 1254 x 1254 transparent PNG, no desk or extra elements.",
+      "references": [
+        "assets/coachs-corner/robots-v2/don-desk-pound-ready.png",
+        "local/coachs-corner/wardrobes/christmas-2026/don-christmas-desk-pound.png",
+        "local/coachs-corner/wardrobes/christmas-2026/don-christmas-default.png"
+      ],
+      "referenceSha256": [
+        "0d465591c9e0331d4cee034e5dc76ed4b47d8bc028db9ce75e81ae33bd439e8e",
+        "01d03822a65394181916317b611e5f59e84533d99ad3f328d027a1325383394f",
+        "7b967f419268fa930bd387a9ec14038e050847655ca6b8813cddab7f0553d3ad"
+      ],
+      "generatedSource": "C:\\Users\\13435\\.codex\\generated_images\\01a2999b-bad6-7553-a9c7-5188ccbe8437\\exec-8118d97a-a77a-488f-b3ee-ce9ea0bea4ad.png",
+      "output": "assets/coachs-corner/robots-v2/don-christmas-desk-pound-ready.png",
+      "sha256": "14855ce8ffcddfb6496a660d8b45322f2a5d616d2f0c0c5afe7a1dbb658581ae",
+      "iterations": 2,
+      "postprocessing": "Original generated 1254 by 1254 RGBA PNG preserved byte-for-byte. WebP quality 94 at 1254 and 640 pixels; AVIF uses the existing coachs:assets recipe.",
+      "attempts": [
+        {
+          "prompt": "Identity-preserving production sprite edit. Reference 1 is the EXACT Christmas-suit desk-pound contact sprite to edit. Reference 2 demonstrates ONLY the screen-left fist moving up into its ready/anticipation position. Reference 3 is the default garment master. Create desk-pound-ready by editing reference 1: lift ONLY the screen-left closed fist and associated white cuff and red/navy/green jacket forearm approximately 148 pixels to match reference 2 pose. Keep the same angry closed mouth, head, neck, shoulders, exact whole torso, tie, screen-right sleeve and relaxed right hand, and exactly the same outlined symbols and patches. Match ref 2 forearm and fist geometry, reveal/occlude only the jacket fabric that physically moves behind the fist. Strictly preserve identical pixel locations, size, color and shape of the single gold bell on screen-left shoulder, left lapel navy snowman and stocking, right lapel holly, clipped black lapel mic, collar, red tie, white pocket-square, right stocking and gold bells. Keep the existing lower-left chest snowflake and sleeve snowflake in their patch, now naturally subject to the lifted forearm. Same stitch seams; no new symbols. Retain all existing pixels except the region of the moving left sleeve and fist. This ready/contact pair is for a fast animated cut; every nonmoving detail must match reference 1. 1254 x 1254 untrimmed square transparent RGBA, same exact framing and size, no desk, shadow, surroundings, or extra objects.",
+          "references": [
+            "local/coachs-corner/wardrobes/christmas-2026/don-christmas-desk-pound.png",
+            "assets/coachs-corner/robots-v2/don-desk-pound-ready.png",
+            "local/coachs-corner/wardrobes/christmas-2026/don-christmas-default.png"
+          ],
+          "referenceSha256": [
+            "01d03822a65394181916317b611e5f59e84533d99ad3f328d027a1325383394f",
+            "0d465591c9e0331d4cee034e5dc76ed4b47d8bc028db9ce75e81ae33bd439e8e",
+            "7b967f419268fa930bd387a9ec14038e050847655ca6b8813cddab7f0553d3ad"
+          ],
+          "generatedSource": "C:\\Users\\13435\\.codex\\generated_images\\01a2999b-bad6-7553-a9c7-5188ccbe8437\\exec-ffc6c7d2-9822-47f6-8b29-3a8e0920e1b7.png",
+          "selected": false
+        },
+        {
+          "prompt": "Identity-preserve edit: EXACT GEOMETRY TARGET is image 1, the existing normal Don desk-pound-ready sprite. Repaint only its red floral suit and striped tie, transferring the identical Christmas garment pattern from image 2 (Christmas desk-pound contact) and image 3 (Christmas master). Absolutely preserve image 1's pose pixels, body silhouette, head, expression, white collared shirt and cuffs, single clipped black microphone, scale, right resting hand and especially slightly raised left fist. The fist occupies exactly the geometry reference's rectangle around x275–550, y825–1080; it is NOT raised near the snowman’s face. Maintain image 2's torso and right sleeve Christmas pattern as exactly as possible, as these are stationary when the fist moves. Preserve every same garment motif and its location relative to image 2: left shoulder single gold bell, cream patch underneath, left upper sleeve gold snowflake on green, navy left lapel snowman above red stocking, green lower-left torso snowflake, red woven tie, green right lapel gold-outlined holly with three red berries alongside the clipped mic, navy pocket patch, folded white square, red stocking below it, red upper-right patch with twin gold bells tied with red bow. Match red, navy, evergreen, cream textile stitches and pattern placement precisely; adjust ONLY left forearm fabric folds and visible motif occlusion to accommodate the matching pose. No new decoration or other changes. Exact framing, 1254 x 1254 transparent PNG, no desk or extra elements.",
+          "references": [
+            "assets/coachs-corner/robots-v2/don-desk-pound-ready.png",
+            "local/coachs-corner/wardrobes/christmas-2026/don-christmas-desk-pound.png",
+            "local/coachs-corner/wardrobes/christmas-2026/don-christmas-default.png"
+          ],
+          "referenceSha256": [
+            "0d465591c9e0331d4cee034e5dc76ed4b47d8bc028db9ce75e81ae33bd439e8e",
+            "01d03822a65394181916317b611e5f59e84533d99ad3f328d027a1325383394f",
+            "7b967f419268fa930bd387a9ec14038e050847655ca6b8813cddab7f0553d3ad"
+          ],
+          "generatedSource": "C:\\Users\\13435\\.codex\\generated_images\\01a2999b-bad6-7553-a9c7-5188ccbe8437\\exec-8118d97a-a77a-488f-b3ee-ce9ea0bea4ad.png",
+          "selected": true
+        }
+      ]
+    }
+  ],
+  "distribution": "AVIF-only: 1254px and 640px exports plus immutable media. PNG masters, WebPs, reference photograph and working audition stay local."
+}
