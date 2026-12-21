@@ -6,6 +6,9 @@ import { AWARD_CATALOGUE, awardSlug } from "./lib/awards";
 
 const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const allowPattern = (values: string[]) => `(?:${values.map(escapeRegex).join('|')})`;
+// A not-found rewrite's param pattern: any single segment except a known one. On Vercel an in-app navigation reaches
+// afterFiles rewrites with an RSC suffix (/player/003fj.rsc, or .prefetch.rsc), so a known param passes with one too.
+const unlessKnown = (known: string) => `((?!${known}(?:\\.(?:prefetch\\.)?rsc)?$)[^/]+)`;
 
 const leagueConfig = parse(readFileSync(path.join(process.cwd(), 'league/league.yml'), 'utf8')) as {
   franchises: { id: number; eras: { from: number }[] }[];
@@ -43,11 +46,11 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return {
       afterFiles: [
-        { source: '/player/:id((?![0-9a-z]{5}$)[^/]+)', destination: '/__not-found' },
-        { source: `/teams/:id((?!${allowPattern(franchiseIds)}$)[^/]+)`, destination: '/__not-found' },
-        { source: `/season/:year((?!${allowPattern(seasonYears)}$)[^/]+)`, destination: '/__not-found' },
-        { source: `/awards/:award((?!${allowPattern(awardSlugs)}$)[^/]+)`, destination: '/__not-found' },
-        { source: '/coachs-corner/:slug((?![a-z0-9-]{1,80}$)[^/]+)', destination: '/__not-found' },
+        { source: `/player/:id${unlessKnown('[0-9a-z]{5}')}`, destination: '/__not-found' },
+        { source: `/teams/:id${unlessKnown(allowPattern(franchiseIds))}`, destination: '/__not-found' },
+        { source: `/season/:year${unlessKnown(allowPattern(seasonYears))}`, destination: '/__not-found' },
+        { source: `/awards/:award${unlessKnown(allowPattern(awardSlugs))}`, destination: '/__not-found' },
+        { source: `/coachs-corner/:slug${unlessKnown('[a-z0-9-]{1,80}')}`, destination: '/__not-found' },
       ],
     };
   },

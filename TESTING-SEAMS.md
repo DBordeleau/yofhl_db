@@ -682,3 +682,12 @@ Test file patterns: `*.test.ts` `*.test.mjs`
 - Covers: that no future loading boundary wraps a `notFound()` caller in a Suspense boundary that commits HTTP 200 before `notFound()` runs, a rule about the route tree that unit tests cannot observe.
 - Misses: runtime status codes and ISR caching, which `npm run test:routes:production` checks against a production build.
 - Seam builder: none. The test scans `app/` directly.
+
+## Not-found rewrites
+
+- Module: the `afterFiles` rewrites in `next.config.ts` that send an unknown or malformed Player ID, franchise ID, season year, award or episode slug to the 404 page.
+- Interface: the config's `rewrites()`, each compiled with Next's `buildCustomRoute` and then with a copy of Vercel's `afterFiles` transform.
+- Path: `scripts/`
+- Covers: which paths the rewrites send to the 404 page on Vercel, where an in-app navigation reaches them with an RSC suffix that `next start` never adds, so `npm run test:routes:production` can't see it.
+- Misses: Vercel's real router and what the pages return, which `npm run test:routes:production` checks against a production build.
+- Seam builder: none. Each test states its inputs inline.
