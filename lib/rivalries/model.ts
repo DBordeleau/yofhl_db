@@ -30,7 +30,7 @@ export function rivalryGames(games: RivalryGame[], a: number, b: number) {
         .sort((x, y) => y.year - x.year || y.round - x.round);
 }
 
-export function directAssets(trade: RivalryTrade, a: number, b: number) {
+export function directAssets<T extends Pick<TradeAsset, 'from' | 'to'>>(trade: Partial<Omit<RivalryTrade, 'assets'>> & { assets: T[] }, a: number, b: number) {
     return trade.assets.filter(asset => (asset.from === a && asset.to === b) || (asset.from === b && asset.to === a));
 }
 

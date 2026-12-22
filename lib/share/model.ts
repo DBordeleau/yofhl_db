@@ -119,7 +119,8 @@ export function comparisonShareCard(players: ComparisonPlayer[], metric: Metric)
         metric, span: archiveSpan(chart.years), chart };
 }
 
-export function teamComparisonShareCard(a: FranchiseCard, b: FranchiseCard, games: RivalryGame[], stage: 'regular' | 'playoff'): VersusShareCard {
+type VersusTeam = Pick<FranchiseCard, 'ID' | 'Team' | 'Abbreviation' | 'LogoUrl'>;
+export function teamComparisonShareCard(a: VersusTeam, b: VersusTeam, games: RivalryGame[], stage: 'regular' | 'playoff'): VersusShareCard {
     const summary = pairSummary(games.filter(game => game.stage === stage), a.ID, b.ID);
     const span = archiveSpan(summary.meetings.map(game => game.year));
     return { kind: 'versus', title: 'Head to head', href: teamComparisonHref(a.ID, b.ID, stage),
