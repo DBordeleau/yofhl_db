@@ -77,10 +77,10 @@ test('once a frozen season\'s Pick\'em is complete, settle over the production l
     const league = await disposableLeague(t, { app: true, nextCache: true, fetch: fakeFantrax(() => true, () => network++), seed: `${FANTRAX_SEED}
         insert into league.pickem_weeks (season_year, week, lock) values (2027, 1, '2026-10-12T16:00:00Z');
         insert into league.pickem_completed_seasons (season_year) values (2027);` });
-    t.mock.method(Date, 'now', () => frozen);
-    t.mock.method(console, 'warn', () => {});
     const { getLiveSeason, getWeekScores, liveSeasonYear, refreshLiveSeason } = await import('@/lib/fantrax/live-season');
     const { createPickem } = await import('./create-pickem');
+    t.mock.method(Date, 'now', () => frozen);
+    t.mock.method(console, 'warn', () => {});
     const { settle } = createPickem({
         liveSeason: { getLiveSeason, getWeekScores, liveSeasonYear }, ownerSession: {} as PickemPorts['ownerSession'], launch: { seasonYear: 2027, week: 1 },
     });
