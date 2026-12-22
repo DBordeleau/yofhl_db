@@ -10,13 +10,13 @@ import { fakeFantrax, SEED } from './testing/fake-fantrax';
 test('a revalidate with external=1 that finds nothing new on Fantrax reports it, publishes nothing and still expires every Fantrax cache', async t => {
     let network = 0;
     const league = await disposableLeague(t, { app: true, nextCache: true, seed: SEED, fetch: fakeFantrax(() => true, () => network++) });
-    t.mock.method(Date, 'now', () => Date.parse('2026-10-18T22:00:00Z'));
     t.mock.method(console, 'warn', () => {});
     const original = process.env.REVALIDATE_SECRET;
     t.after(() => { if (original === undefined) delete process.env.REVALIDATE_SECRET; else process.env.REVALIDATE_SECRET = original; });
     process.env.REVALIDATE_SECRET = 'test-secret';
     // Modules that touch Next load after the league stands in for it.
     const { POST } = await import('@/app/api/revalidate/route');
+    t.mock.method(Date, 'now', () => Date.parse('2026-10-18T22:00:00Z'));
     const revalidate = async () => {
         const { result, revalidatedTags } = await league.runAsRoute('/api/revalidate', () => POST(new Request(
             'https://example.com/api/revalidate?external=1', { method: 'POST', headers: { authorization: 'Bearer test-secret' } })));
@@ -40,7 +40,6 @@ test('POST /api/revalidate?external=1 invalidates LEAGUE_TAG before refreshing F
         if (down) return new Response('Fantrax down', { status: 503 });
         return baseFetch(input, options);
     } });
-    t.mock.method(Date, 'now', () => Date.parse('2026-10-18T22:00:00Z'));
     t.mock.method(console, 'error', () => {});
     const previousSecret = process.env.REVALIDATE_SECRET;
     process.env.REVALIDATE_SECRET = 'test-revalidate-secret';
@@ -50,6 +49,7 @@ test('POST /api/revalidate?external=1 invalidates LEAGUE_TAG before refreshing F
     });
 
     const { POST } = await import('@/app/api/revalidate/route');
+    t.mock.method(Date, 'now', () => Date.parse('2026-10-18T22:00:00Z'));
     const request = () => new Request('http://localhost/api/revalidate?external=1', {
         method: 'POST', headers: { authorization: 'Bearer test-revalidate-secret' },
     });

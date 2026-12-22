@@ -6,6 +6,9 @@
 // ordered writes (`writeInOrder()`) through `getDb().batch` in lib/data/db.ts, unstable_cache finds its backend
 // on `globalThis.__incrementalCache` (with Next's AsyncLocalStorage installed first), and revalidateTag needs
 // Next's work store. A Next or driver upgrade that moves any of them is fixed here.
+//
+// A test that fakes the clock imports the app's modules after the league and before the fake: tsx dates its cached
+// modules with Date.now(), so ones loaded on a fake clock are compiled again on every run.
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { readFileSync } from 'node:fs';
 import type { TestContext } from 'node:test';
