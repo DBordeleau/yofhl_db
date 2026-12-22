@@ -584,6 +584,15 @@ Test file patterns: `*.test.ts` `*.test.mjs`
 - Misses: the database read behind the Compare teams page.
 - Seam builder: none. Each test states its inputs inline.
 
+## Compact rivalry history
+
+- Module: the rivalries' compact history, which the Compare teams page sends to the browser.
+- Interface: `compactHistory`, called with the full rivalry history, and `pairHistory`, called with its result and two franchises. Tests compare `pairSummary` and `directAssets` over the pair's history with the same calls over the full history.
+- Path: `lib/rivalries/`
+- Covers: that every pair of franchises keeps its games, season identity names, shared seasons and trades through the compact form.
+- Misses: the Compare teams page's components, its cache and its size, which `npm run test:routes:production` checks against a production build for the cache only.
+- Seam builder: none. Tests use the checked-in regular-season history and state playoff games and trades inline.
+
 ## Player comparison
 
 - Module: player comparison.

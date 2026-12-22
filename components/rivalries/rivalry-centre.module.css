@@ -209,6 +209,16 @@
 .tradeSides li a { color: var(--ink); }
 .tradeSides li a:hover { color: #1f6fc2; text-decoration: underline; }
 
+/* ---------- placeholder ---------- */
+/* The page's script marks it pending when the address names a pair or a stage, until that head-to-head is drawn.
+   It keeps the default pair's layout and hides whatever depends on the pair. Hidden parts are also out of reach of screen readers and focus.
+   A team name's length sets the arena's height and where its contents sit, so the empty arena is the last part shown: nothing visible can move when the pair is drawn. */
+.page[data-pending] :is(.plate > :first-child, .selectWrap > *, .scoreboard, .stageTabs, .arena > *, .scoreboard ~ *) { visibility: hidden; }
+.page[data-pending] :is(.scoreTop, .arena) { visibility: visible; }
+.page[data-pending] .selectWrap { border-radius: 4px; background: #eef2f7; }
+.page[data-pending] .arena { background: #16233b; }
+/* The bars grow once the page is revealed, not while they are hidden. */
+.page[data-pending] .bar i { animation: none; }
 
 @media (prefers-reduced-motion: reduce) {
     .bar i { animation: none; }
