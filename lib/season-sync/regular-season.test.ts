@@ -172,9 +172,9 @@ function franchiseTwoWinsTheMonth(league: League) {
 
 test("the record book's Weekly matchup records and winning streaks run through the stored games once a run stores them", async t => {
     const league = await seasonSyncLeague(t);
-    const { getRecordBook } = await import('@/lib/records/data');
+    const { getRecords } = await import('@/lib/records/data');
     const book = async () => {
-        const { records } = await league.read(() => getRecordBook({ format: 'weekly' }));
+        const { records } = await league.read(() => getRecords({ format: 'weekly' }));
         const list = (id: string) => records.find(record => record.id === id)!.entries;
         return { score: list('matchup-score')[0], margin: list('winning-margin')[0], streak: list('win-streak').find(entry => entry.id === '2')! };
     };
@@ -209,10 +209,10 @@ test("Compare teams' head-to-head includes the stored regular-season games after
 
 test("a stored game's page opens at its positive id, a history game's at its negative id, and a playoff game's id finds none", async t => {
     const league = await seasonSyncLeague(t);
-    const { getRecordBook, getRecordGame } = await import('@/lib/records/data');
+    const { getRecords, getRecordGame } = await import('@/lib/records/data');
     franchiseTwoWinsTheMonth(league);
     await league.run(MID_SEASON);
-    const { records } = await league.read(() => getRecordBook({ format: 'weekly' }));
+    const { records } = await league.read(() => getRecords({ format: 'weekly' }));
     const href = records.find(record => record.id === 'matchup-score')!.entries[0].href;
     const page = async (id: string) => {
         const found = await league.read(() => getRecordGame(id));

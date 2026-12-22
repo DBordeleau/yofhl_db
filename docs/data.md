@@ -250,6 +250,11 @@ The award gallery and `/api/awards` list the same awards: the two team trophies 
 
 `npm test` runs every `*.test.ts` under `lib/` and `scripts/`, plus the Git hook tests in `scripts/git/`. It finds them by glob, so a new test file runs without editing `package.json`. The `test:*` area scripts still run one area at a time. `npm run test:coachs:production` is a deploy checker, not part of the suite.
 
+Every test script except `test:hooks` goes through `npm run test:files`, which holds two settings. To run one file: `npm run test:files -- lib/pickem/locked-weeks.test.ts`.
+
+- `--test-concurrency=4`: a test process that opens a database reaches about 1.2 GB while the database starts. Node's default is one process per CPU core, less one, which uses up the memory on a 16-core machine with 16 GB.
+- `--no-wasm-code-gc`: Node 24 has a bug that can crash a process while it frees compiled WebAssembly, which PGlite is ([nodejs/node#66366](https://github.com/nodejs/node/issues/66366)). The flag stops Node freeing it. Remove the flag once the project runs on Node 26, which has the fix.
+
 A worktree needs its own `npm install` before the suite will run. Without one, Node resolves packages from the main checkout's `node_modules`, and the tests that import `@electric-sql/pglite` or `sharp` fail.
 
 Tests get their database from `lib/testing/disposable-league.ts`: a migrated in-memory Postgres, optionally with the app's reads and Next's cache pointed at it, cleaned up when the test ends. Each test writes its own seed SQL. Don't build a PGlite, a cache stand-in or a mock of `getDb().execute` in a test: the module's own test fails the suite if one appears.
@@ -274,6 +279,7 @@ Leave out `nextCache` for the app's reads without a cache, or both options for a
 | Command | Behavior |
 | --- | --- |
 | `npm test` | Run every test in the repo |
+| `npm run test:files -- <files>` | Run the named test files with the suite's settings |
 | `npm run db:import -- 2026` | Apply migrations, sync configuration, import the selected season and its supplied history (or open it when it has a `fantrax` block and no CSVs), seed empty legacy records, refresh views and cache |
 | `npm run db:import` | Import every season found in the data directory and open every season with a `fantrax` block and no CSVs |
 | `npm run db:import:history -- --dry-run` | Parse and validate history without opening a database connection |

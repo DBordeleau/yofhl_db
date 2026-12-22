@@ -33,6 +33,7 @@ Sessions run in worktrees under `.claude/worktrees/`. A file outside the session
 - Typecheck: `npx tsc --noEmit`. There is no `typecheck` script.
 - Full test suite: `npm test`.
 - One area: `npm run test:<area>`, where the areas are in `package.json`. `test:data`, `test:pickem`, `test:award-vote`, `test:coachs`, `test:season-sync`, `test:keepers` and others.
+- One file: `npm run test:files -- <file>`. Don't call `node --test` directly: it leaves out the settings that keep the tests from running out of memory or crashing Node.
 - Lint: `npm run lint`.
 - The branch-name hook's own tests: `npm run test:hooks`.
 

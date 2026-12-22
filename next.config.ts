@@ -50,6 +50,7 @@ const nextConfig: NextConfig = {
         { source: `/season/:year${unlessKnown(allowPattern(seasonYears))}`, destination: '/__not-found' },
         { source: `/awards/:award${unlessKnown(allowPattern(awardSlugs))}`, destination: '/__not-found' },
         { source: `/coachs-corner/:slug${unlessKnown('[a-z0-9-]{1,80}')}`, destination: '/__not-found' },
+        { source: `/records/game/:id${unlessKnown('-?[1-9][0-9]{0,9}')}`, destination: '/__not-found' },
       ],
     };
   },

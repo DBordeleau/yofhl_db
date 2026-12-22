@@ -36,8 +36,8 @@ test('matchups refresh after the correction window, then reuse final scores unti
     } });
     t.mock.method(console, 'warn', () => {});
     t.mock.method(console, 'error', () => {});
-    t.mock.method(Date, 'now', () => now);
     const { getLiveSeason, getWeekScores } = await import('./live-season');
+    t.mock.method(Date, 'now', () => now);
     // Only the core snapshot matters here; scoring leaders and roster stats are left to fail.
     const loadCore = async () => assert.equal((await getLiveSeason({ now })).status, 'available');
 

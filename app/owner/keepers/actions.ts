@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache';
 import type { OwnerPreambleRejection } from '@/lib/owner/create-owner-session';
 import { ownerSession } from '@/lib/owner/owner-session';
 import { getKeeperRoster, getKeeperSubmission } from '@/lib/keepers/data';
-import { KEEPERS_ENABLED, CALDER_SEASON, keepersOpen, rosterFingerprint, validateKeepers, type KeeperInput, type KeeperSaveResult, type KeeperPlayer } from '@/lib/keepers/model';
+import { KEEPERS_ENABLED, KEEPER_DEADLINE_LABEL, CALDER_SEASON, keepersOpen, rosterFingerprint, validateKeepers, type KeeperInput, type KeeperSaveResult, type KeeperPlayer } from '@/lib/keepers/model';
 import { enrichKeeperRoster } from '@/lib/keepers/nhl';
 import { rows } from '@/lib/data/db';
 import { saveKeepersQuery } from '@/lib/keepers/queries';
@@ -17,7 +17,7 @@ const closedAfterDeadline = () => (keepersOpen() ? null : 'closed' as const);
 
 const submitMessages: Record<KeeperRefusal, string> = {
     'session-expired': 'Sign in again to submit your keepers.',
-    closed: 'Keeper submissions closed on October 9 at 7:00 p.m. Eastern.',
+    closed: `Keeper submissions closed on ${KEEPER_DEADLINE_LABEL}.`,
     'no-team': 'This account does not manage an active team.',
 };
 

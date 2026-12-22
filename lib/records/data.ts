@@ -10,7 +10,8 @@ import regularSeason from '../rivalries/regular-season-history.json';
 import periods from './periods.json';
 import playerCategories from './player-category-history.json';
 import playerPortraits from './player-portraits.json';
-import type { PlayerCategories, PlayerStat } from './player-stats';
+import type { PlayerCategories } from './player-stats';
+import type { RecordFilter } from './filter';
 import { storedRegularSeasonGames, storedWeeks } from '../data/regular-season-games';
 import { buildChases, buildRecords, HISTORY_THROUGH, matchupFormat, matchupFormats, defaultMatchupFormat, type Award, type PlayerSeason, type TeamSeason, type RecordSource } from './model';
 
@@ -68,10 +69,8 @@ export async function getRecordGame(id: string) {
     return format ? { source, game, week, format } : null;
 }
 
-export async function getRecordBook(filter: { team?: number; position?: string; format?: string; stat?: PlayerStat } = {}) {
-    const [source, result] = await Promise.all([getRecordSource(), getLiveSeason({ now: Date.now() })]);
-    const live = result.status === 'available' ? result.value : null;
-    const stats = live?.rosterStats.status === 'available' ? live.rosterStats.value : null;
+/** the rankings under a filter, with the filter they answer: its matchup format is the default one where it names none */
+function recordsUnder(source: RecordSource, filter: RecordFilter) {
     const formats = matchupFormats(source);
     const requestedFormat = filter.format?.startsWith('2019:') ? 'weekly' : filter.format;
     const format = formats.find(f => f.id === requestedFormat)?.id ?? defaultMatchupFormat(source);
@@ -79,7 +78,19 @@ export async function getRecordBook(filter: { team?: number; position?: string; 
     const records = buildRecords(source, { ...filter, format }).map(record => ({ ...record, entries: record.entries.map(entry => ({
         ...entry, portrait: entry.href.startsWith('/player/') ? portraits[entry.href.slice('/player/'.length)] : undefined,
     })) }));
-    return { teams: source.teams, records, chases: buildChases(source, live, stats),
-        formats, format, stat: filter.stat, through: Math.max(...source.seasons.map(s => s.year)), liveYear: live?.seasonYear ?? null,
+    return { ...filter, format, records };
+}
+
+export async function getRecords(filter: RecordFilter) {
+    return recordsUnder(await getRecordSource(), filter);
+}
+
+/** the unfiltered record book, with the live season's chases */
+export async function getRecordBook() {
+    const [source, result] = await Promise.all([getRecordSource(), getLiveSeason({ now: Date.now() })]);
+    const live = result.status === 'available' ? result.value : null;
+    const stats = live?.rosterStats.status === 'available' ? live.rosterStats.value : null;
+    return { ...recordsUnder(source, {}), teams: source.teams, chases: buildChases(source, live, stats),
+        formats: matchupFormats(source), through: Math.max(...source.seasons.map(s => s.year)), liveYear: live?.seasonYear ?? null,
         updated: stats ? [stats.fetchedAt, live!.fetchedAt].sort()[0] : live?.fetchedAt ?? null, playerStatsAvailable: stats !== null, seasonUrl: fantraxLeagueUrl(fantraxLeagueIdOf(result)) };
 }

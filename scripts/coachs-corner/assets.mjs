@@ -12,6 +12,10 @@ const writeChanged = async (file, bytes) => {
     const old = await readFile(file).catch(() => null);
     if (!old || !old.equals(Buffer.from(bytes))) await writeFile(file, bytes);
 };
+const writeTextChanged = async (file, text) => {
+    const old = await readFile(file, 'utf8').catch(() => null);
+    if (old === null || old.replace(/\r\n/g, '\n') !== text) await writeFile(file, text);
+};
 
 /** Keep old versions: cached pages may still reference them after an art edit. */
 export async function generateAssets(root = process.cwd()) {
@@ -77,7 +81,8 @@ export async function generateAssets(root = process.cwd()) {
         avifBuild.files[source] = old;
         sources.push(source);
     }
-    await writeChanged(buildPath, `${JSON.stringify(avifBuild, null, 2)}\n`);
+    const sortedFiles = Object.fromEntries(Object.keys(avifBuild.files).sort().map(key => [key, avifBuild.files[key]]));
+    await writeTextChanged(buildPath, `${JSON.stringify({ recipe, files: sortedFiles }, null, 2)}\n`);
     /** @type {Record<string, string>} */
     const manifest = {};
     for (const source of sources.sort()) {
@@ -91,7 +96,7 @@ export async function generateAssets(root = process.cwd()) {
     const manifestPath = path.join(root, 'lib/coachs-corner/media.json');
     await mkdir(path.dirname(manifestPath), { recursive: true });
     const json = `${JSON.stringify(manifest, null, 2)}\n`;
-    if (await readFile(manifestPath, 'utf8').catch(() => '') !== json) await writeFile(manifestPath, json);
+    await writeTextChanged(manifestPath, json);
     return manifest;
 }
 

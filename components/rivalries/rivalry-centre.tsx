@@ -2,9 +2,9 @@
 
 import { playerHref } from '@/lib/player-url';
 
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
+import { markPendingScript, useCachedAddress } from '@/components/cached-address';
 import CompareTabs from '@/components/compare/compare-tabs';
 import ExploreNext from '@/components/explore-next';
 import ShareButton from '@/components/share/share-button';
@@ -33,13 +33,7 @@ const rgb = (hex: string) => [1, 3, 5].map(offset => parseInt(hex.slice(offset, 
 // Two primaries this close would make the margin chart unreadable, so team two falls back to its secondary.
 const similar = (x: string, y: string) => { const [a, b] = [rgb(x), rgb(y)]; return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < 110; };
 
-// The cached HTML can't know which pair or stage an address names, so it holds the default ones, and the browser's first render has to match it.
-const NO_PARAMS = new URLSearchParams();
-const neverChanges = () => () => {};
-/** False in the cached HTML and the render that hydrates it, then true. It is true from the start when a visitor arrives from another page on the site. */
-const useAddressReady = () => useSyncExternalStore(neverChanges, () => true, () => false);
-// Runs while the HTML is parsed, before the default pair can be painted. The stylesheet turns the marked page into a placeholder.
-const markPending = `if(/[?&](${teamComparisonParams.join('|')})=/.test(location.search))document.currentScript.parentElement.dataset.pending=''`;
+const markPending = markPendingScript(teamComparisonParams);
 
 // Eases the scoreboard numbers up from zero whenever the matchup changes, once the matchup is the one the address names.
 function useCountUp(key: string, ready: boolean) {
@@ -63,9 +57,8 @@ function useCountUp(key: string, ready: boolean) {
 export default function RivalryCentre({ history, availableYears }: Props) {
     const { teams } = history;
     const page = useRef<HTMLElement>(null);
-    const ready = useAddressReady();
-    const params = useSearchParams();
-    const selection = teamComparisonState(ready ? params : NO_PARAMS, teams.map(team => team.ID));
+    const { ready, params } = useCachedAddress();
+    const selection = teamComparisonState(params, teams.map(team => team.ID));
     const stage = selection.stage;
     const [allTrades, setAllTrades] = useState(false);
     const [allGames, setAllGames] = useState(false);

@@ -539,6 +539,15 @@ Test file patterns: `*.test.ts` `*.test.mjs`
 - Misses: the database read behind `getRecordBook`.
 - Seam builder: none. Each test states its inputs inline.
 
+## Record book filters
+
+- Module: the record book's filters.
+- Interface: `parseRecordFilter` and `recordFilterQuery`.
+- Path: `lib/records/`
+- Covers: which filter an address names, and that each filter has one query.
+- Misses: the record book page and `/api/records`, which `npm run test:routes:production` requests.
+- Seam builder: none. Each test states its inputs inline.
+
 ## Bundled skater categories
 
 - Module: the record book's bundled skater categories.
@@ -694,7 +703,7 @@ Test file patterns: `*.test.ts` `*.test.mjs`
 
 ## Not-found rewrites
 
-- Module: the `afterFiles` rewrites in `next.config.ts` that send an unknown or malformed Player ID, franchise ID, season year, award or episode slug to the 404 page.
+- Module: the `afterFiles` rewrites in `next.config.ts` that send an unknown or malformed Player ID, franchise ID, season year, award, episode slug or matchup record's game ID to the 404 page.
 - Interface: the config's `rewrites()`, each compiled with Next's `buildCustomRoute` and then with a copy of Vercel's `afterFiles` transform.
 - Path: `scripts/`
 - Covers: which paths the rewrites send to the 404 page on Vercel, where an in-app navigation reaches them with an RSC suffix that `next start` never adds, so `npm run test:routes:production` can't see it.

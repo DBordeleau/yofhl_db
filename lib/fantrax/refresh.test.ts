@@ -15,10 +15,11 @@ test('a refresh publishes the live season without touching archive caches, and a
     const league = await disposableLeague(t, { app: true, nextCache: true, seed: SEED, fetch: fantrax(() => settled, () => network++) });
     const { client } = league;
     const now = Date.parse('2026-10-18T22:00:00Z');
+    const { getLiveSeason, getWeekScores, refreshLiveSeason } = await import('./live-season');
+    const { getBannerSeasons } = await import('../data/league');
     t.mock.method(Date, 'now', () => now);
     // The franchises have no team seasons yet, so the live teams fall back to their Fantrax names.
     t.mock.method(console, 'warn', () => {});
-    const { getLiveSeason, getWeekScores, refreshLiveSeason } = await import('./live-season');
     const refresh = async () => {
         const { result, revalidatedTags } = await league.runAsRoute('/api/cron/fantrax', refreshLiveSeason);
         assert.deepEqual(revalidatedTags, [FANTRAX_CURRENT_TAG]);
@@ -34,7 +35,6 @@ test('a refresh publishes the live season without touching archive caches, and a
     assert.equal((await season()).weeks[0].phase, 'active');
     assert.equal((await getWeekScores(1))?.matchups[0].away.score, 10);
     // An archive page's read, which nothing in the live season reads again.
-    const { getBannerSeasons } = await import('../data/league');
     const cachedBefore = new Set(league.cacheEntries().keys());
     await getBannerSeasons();
     const [archived] = [...league.cacheEntries().keys()].filter(key => !cachedBefore.has(key));
@@ -72,9 +72,9 @@ test('an overlapping older refresh cannot overwrite a newer snapshot', async t =
         }
         return fetchFantrax(input, options);
     } });
+    const { refreshLiveSeason } = await import('./live-season');
     t.mock.method(Date, 'now', () => Date.parse('2026-10-18T22:00:00Z'));
     t.mock.method(console, 'warn', () => {});
-    const { refreshLiveSeason } = await import('./live-season');
 
     const older = league.runAsRoute('/api/cron/fantrax', refreshLiveSeason);
     await reached;
@@ -102,9 +102,9 @@ test('the live season reads the Fantrax league and teams of the latest season in
         return fetchFantrax(input, options);
     } });
     const now = Date.parse('2026-10-18T22:00:00Z');
+    const { getLiveSeason } = await import('./live-season');
     t.mock.method(Date, 'now', () => now);
     t.mock.method(console, 'warn', () => {});
-    const { getLiveSeason } = await import('./live-season');
     const result = await getLiveSeason({ now });
     assert.equal(result.status, 'available');
     const live = (result as { value: LiveSeason }).value;
@@ -119,9 +119,9 @@ test('manual final weeks persist independently of archive seasons and are scoped
         insert into league.fantrax_final_weeks (league_id, season_year, period) values
             ('another-league', 2027, 1), ('${LEAGUE}', 2026, 1), ('${LEAGUE}', 2027, 2);
     `, fetch: fantrax(() => false) });
+    const { setWeekFinal } = await import('./live-season');
     t.mock.method(Date, 'now', () => Date.parse('2026-10-18T22:00:00Z'));
     t.mock.method(console, 'warn', () => {});
-    const { setWeekFinal } = await import('./live-season');
     const mark = (final: boolean) => league.runAsRoute('/api/admin/fantrax', () => setWeekFinal(1, final));
     const finals = async () => (await league.client.query<{ league_id: string; season_year: number; period: number }>(
         'select league_id, season_year, period from league.fantrax_final_weeks order by league_id, season_year, period')).rows;
@@ -140,9 +140,9 @@ test('manual final weeks persist independently of archive seasons and are scoped
 test('one read of the live season looks up the saved snapshot once, in season, preseason and fresh', async t => {
     let now = Date.parse('2026-10-18T22:00:00Z');
     const league = await disposableLeague(t, { app: true, nextCache: true, seed: SEED, fetch: fantrax(() => false) });
+    const { getLiveSeason, refreshLiveSeason } = await import('./live-season');
     t.mock.method(Date, 'now', () => now);
     t.mock.method(console, 'warn', () => {});
-    const { getLiveSeason, refreshLiveSeason } = await import('./live-season');
     await league.runAsRoute('/api/cron/fantrax', refreshLiveSeason);
     const snapshotLookups = () => league.cacheReads().filter(read => read.key.includes('fantrax-saved-snapshot')).length;
     const read = async (fresh = false) => {
@@ -173,8 +173,8 @@ test('one read of the live season looks up the saved snapshot once, in season, p
 
 test('a refresh and a final week keep the saved snapshot and final weeks rows in their stored shape', async t => {
     const league = await disposableLeague(t, { app: true, nextCache: true, seed: SEED, fetch: fantrax(() => false) });
-    t.mock.method(Date, 'now', () => Date.parse('2026-10-18T22:00:00Z'));
     const { setWeekFinal } = await import('./live-season');
+    t.mock.method(Date, 'now', () => Date.parse('2026-10-18T22:00:00Z'));
     // Marking a week final refreshes first, so this one route saves both.
     await league.runAsRoute('/api/admin/fantrax', () => setWeekFinal(1, true));
     const { data } = (await league.client.query<{ data: SavedLiveSeason }>('select data from league.fantrax_snapshots')).rows[0];
@@ -219,9 +219,9 @@ test('a capture that matches the saved snapshot apart from its capture times sav
         scores.matchups[0].home.gamesPlayed = gamesPlayed;
         return Response.json(scores);
     } });
+    const { refreshLiveSeason } = await import('./live-season');
     t.mock.method(Date, 'now', () => Date.parse('2026-10-18T22:00:00Z'));
     t.mock.method(console, 'warn', () => {});
-    const { refreshLiveSeason } = await import('./live-season');
     const savedSnapshot = async () => (await league.client.query<{ data: SavedLiveSeason }>('select data from league.fantrax_snapshots')).rows[0].data;
     const refresh = async () => {
         // Capture times are the real clock's; let it move on so every one of them differs from the last capture's.
@@ -251,10 +251,10 @@ test('a capture that matches the saved snapshot apart from its capture times sav
 test('a finished week shows only scores fetched after it ended, from the saved snapshot once a refresh has run since', async t => {
     let settled = false, network = 0;
     const league = await disposableLeague(t, { app: true, nextCache: true, seed: SEED, fetch: fantrax(() => settled, () => network++) });
+    const { getWeekScores, refreshLiveSeason } = await import('./live-season');
     // Captures are timed by this clock too. Week 1 ends at 22:59:59 UTC on October 19.
     t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-10-19T22:00:00Z') });
     t.mock.method(console, 'warn', () => {});
-    const { getWeekScores, refreshLiveSeason } = await import('./live-season');
     const refresh = async () => (await league.runAsRoute('/api/cron/fantrax', refreshLiveSeason)).result.changed;
     /** week 1's first score, and the Fantrax requests reading it makes */
     const read = async () => {
@@ -280,9 +280,9 @@ test('a finished week shows only scores fetched after it ended, from the saved s
 test('the first capture after a week ends publishes even with the same scores, and the next one does not', async t => {
     let network = 0;
     const league = await disposableLeague(t, { app: true, nextCache: true, seed: SEED, fetch: fantrax(() => true, () => network++) });
+    const { getWeekScores, refreshLiveSeason } = await import('./live-season');
     t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-10-19T22:00:00Z') });
     t.mock.method(console, 'warn', () => {});
-    const { getWeekScores, refreshLiveSeason } = await import('./live-season');
     const refresh = async () => (await league.runAsRoute('/api/cron/fantrax', refreshLiveSeason)).result.changed;
     await refresh();
     await getWeekScores(1);
@@ -298,9 +298,9 @@ test('the first capture after a week ends publishes even with the same scores, a
 test('scores cached during a week are not shown once it has ended, with no saved snapshot', async t => {
     let settled = false;
     await disposableLeague(t, { app: true, nextCache: true, seed: SEED, fetch: fantrax(() => settled) });
+    const { getWeekScores } = await import('./live-season');
     t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-10-19T22:00:00Z') });
     t.mock.method(console, 'warn', () => {});
-    const { getWeekScores } = await import('./live-season');
     assert.equal((await getWeekScores(1))?.matchups[0].away.score, 10);
     settled = true;
     t.mock.timers.setTime(Date.parse('2026-10-19T23:30:00Z'));
@@ -313,9 +313,9 @@ const FROZEN = Date.parse('2026-11-20T02:00:00Z');
 test('a scheduled refresh on a frozen season makes no Fantrax request and no query, until the next season is opened', async t => {
     let network = 0;
     const league = await disposableLeague(t, { app: true, nextCache: true, seed: SEED, fetch: fantrax(() => true, () => network++) });
+    const { refreshLiveSeason, scheduledRefresh } = await import('./live-season');
     t.mock.method(Date, 'now', () => FROZEN);
     t.mock.method(console, 'warn', () => {});
-    const { refreshLiveSeason, scheduledRefresh } = await import('./live-season');
     const scheduled = () => league.runAsRoute('/api/cron/fantrax', () => scheduledRefresh({ now: FROZEN }));
     await league.runAsRoute('/api/admin/fantrax', refreshLiveSeason);
 
@@ -339,9 +339,9 @@ test('a scheduled refresh on a frozen season makes no Fantrax request and no que
 test('an admin refresh on a frozen season still captures, and reports that nothing changed', async t => {
     let network = 0;
     const league = await disposableLeague(t, { app: true, nextCache: true, seed: SEED, fetch: fantrax(() => true, () => network++) });
+    const { refreshLiveSeason, scheduledRefresh } = await import('./live-season');
     t.mock.method(Date, 'now', () => FROZEN);
     t.mock.method(console, 'warn', () => {});
-    const { refreshLiveSeason, scheduledRefresh } = await import('./live-season');
     await league.runAsRoute('/api/admin/fantrax', refreshLiveSeason);
     assert.deepEqual((await league.runAsRoute('/api/cron/fantrax', () => scheduledRefresh({ now: FROZEN }))).result, { outcome: 'frozen' });
 
@@ -356,11 +356,11 @@ test("a frozen season's saved snapshot is read however old it is; an in-season o
     let network = 0;
     let now = Date.parse('2026-10-18T22:00:00Z');
     const league = await disposableLeague(t, { app: true, nextCache: true, seed: SEED, fetch: fantrax(() => true, () => network++) });
+    const { getLiveSeason, refreshLiveSeason } = await import('./live-season');
     // Captures are timed by this clock too, so a snapshot's age is the test's.
     t.mock.timers.enable({ apis: ['Date'], now });
     const setNow = (time: number) => t.mock.timers.setTime(now = time);
     t.mock.method(console, 'warn', () => {});
-    const { getLiveSeason, refreshLiveSeason } = await import('./live-season');
     /** the Fantrax requests a read of the live season makes */
     const read = async () => {
         const before = network;
@@ -389,11 +389,11 @@ test('while the public API refuses requests, only a caller that allows a stale s
         refuses: ({ endpoint, method }) => refused.has(method ? `website ${method}` : endpoint),
     }) });
     const captured = Date.parse('2026-10-18T22:00:00Z');
+    const { getLiveSeason, getWeekScores, refreshLiveSeason } = await import('./live-season');
     t.mock.timers.enable({ apis: ['Date'], now: captured });
     t.mock.method(console, 'warn', () => {});
     const errors: string[] = [];
     t.mock.method(console, 'error', (...args: unknown[]) => { errors.push(args.map(String).join(' ')); });
-    const { getLiveSeason, getWeekScores, refreshLiveSeason } = await import('./live-season');
     await league.runAsRoute('/api/cron/fantrax', refreshLiveSeason);
     const storedRows = async () => (await league.client.query('select * from league.fantrax_snapshots')).rows;
     const stored = await storedRows();
