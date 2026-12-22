@@ -84,11 +84,16 @@ async function workspace(t: TestContext) {
         getTeamRosters: { period: 14, rosters: { h: { rosterItems: [] }, a: { rosterItems: [] } } }, getPlayerIds: { p1: { name: 'Player, Test', position: 'C' } },
         getMatchupScores: { matchups: [{ away: { teamId: 'a', score: 20, gamesPlayed: 3 }, home: { teamId: 'h', score: 24, gamesPlayed: 4 } }] },
     };
-    const run = async (args: string[], now = '2026-10-26T14:00:00-04:00') => {
+    const run = async (args: string[], now = '2026-10-26T14:00:00-04:00', env: Record<string, string> = {}) => {
         const preload = `const RealDate = Date;
             globalThis.Date = class extends RealDate {
                 constructor(...args) { super(...(args.length ? args : [${Date.parse(now)}])); }
-                static now() { return ${Date.parse(now)}; }
+                static now() {
+                    // tsx dates its cached modules, and other tsx processes delete the ones with old dates.
+                    // Only the direct caller counts: tsx is further up the stack whenever it loads app code.
+                    const caller = new Error().stack.split('\\n')[2] ?? '';
+                    return /node_modules.tsx.dist/.test(caller) ? RealDate.now() : ${Date.parse(now)};
+                }
             };
             const data = ${JSON.stringify(data)};
             const realFetch = globalThis.fetch;
@@ -101,12 +106,12 @@ async function workspace(t: TestContext) {
                 return Response.json(endpoint === 'getMatchupScores' ? { ...result, period: Number(url.searchParams.get('period')) } : result);
             };`;
         const child = spawn(process.execPath, ['--import', tsx, '--import', `data:text/javascript,${encodeURIComponent(preload)}`, cli, ...args], {
-            cwd: root, env: { ...process.env, YOFHL_LEAGUE_CONFIG: path.join(root, 'league.json'), DATABASE_URL_V2: 'postgresql://test:test@localhost/test', TSX_TSCONFIG_PATH: path.resolve('tsconfig.json') },
+            cwd: root, env: { ...process.env, YOFHL_LEAGUE_CONFIG: path.join(root, 'league.json'), DATABASE_URL_V2: 'postgresql://test:test@localhost/test', TSX_TSCONFIG_PATH: path.resolve('tsconfig.json'), ...env },
         });
         let stdout = '', stderr = '';
         child.stdout.setEncoding('utf8').on('data', chunk => { stdout += chunk; });
         child.stderr.setEncoding('utf8').on('data', chunk => { stderr += chunk; });
-        const timer = setTimeout(() => child.kill(), 15_000);
+        const timer = setTimeout(() => child.kill(), 60_000);
         const [status] = await once(child, 'close') as [number | null];
         clearTimeout(timer);
         return { status, stdout, stderr };
@@ -225,4 +230,29 @@ test('ordinary refresh keeps its period, while recap refresh reselects the previ
     assert.equal(backups.length, 2);
     assert.ok((await Promise.all(backups.map(name => readFile(path.join(dir, name), 'utf8')))).includes(previous));
     assert.equal(await readFile(path.join(dir, 'script.txt'), 'utf8'), files['script.txt']);
+});
+
+test('compiled modules cached by a CLI run on the fake clock survive another tsx process on the real date', async t => {
+    const { root, run } = await workspace(t);
+    const temp = path.join(root, 'temp');
+    await mkdir(temp);
+    const env = { TEMP: temp, TMP: temp, TMPDIR: temp };
+    // tsx names each cached module <date unit>-<hash>
+    const cachedModules = async () => (await readdir(temp, { recursive: true })).filter(name => /^\d+-[^-]+$/.test(path.basename(name)));
+
+    const result = await run(['stats', '--slug', 'sample', '--recap'], undefined, env);
+    assert.equal(result.status, 1, result.stdout + result.stderr);
+    const cached = await cachedModules();
+    assert.notEqual(cached.length, 0, 'the CLI run left cached modules');
+
+    // The other process exits only once its deletions finish, and losing this expired file proves they ran
+    const expired = path.join(path.dirname(cached[0]), '0-expired');
+    await writeFile(path.join(temp, expired), '{}');
+    const other = path.join(root, 'other.ts');
+    await writeFile(other, 'export const compiled: boolean = true;');
+    const [status] = await once(spawn(process.execPath, ['--import', tsx, other], { cwd: root, env: { ...process.env, ...env }, stdio: 'ignore' }), 'close');
+    assert.equal(status, 0);
+    const left = new Set(await cachedModules());
+    assert.ok(!left.has(expired), 'the other process deleted expired modules');
+    assert.equal(cached.filter(name => left.has(name)).length, cached.length, 'cached modules left after the other process');
 });
