@@ -5,3 +5,7 @@ lib/coachs-corner/goldens/*.json linguist-generated=true
 
 # Hooks run under sh, so a CRLF checkout would break the shebang.
 .githooks/* text eol=lf
+
+# Generated Coach's Corner manifests are written with LF.
+lib/coachs-corner/avif-build.json text eol=lf
+lib/coachs-corner/media.json text eol=lf

@@ -99,3 +99,40 @@ test('changed bytes get a new URL; identical builds are stable and retain earlie
     assert.equal(await readFile(path.join(root, 'public', Object.values(first)[0] as string), 'utf8'), 'first version');
     assert.equal(await readFile(path.join(root, 'public', Object.values(second)[0] as string), 'utf8'), 'new version');
 });
+
+test('avif-build.json stays sorted regardless of WebP presence and manifests ignore CRLF-only diffs', async t => {
+    const prefix = path.join(os.tmpdir(), 'coachs-manifest-order-');
+    const root = await mkdtemp(prefix);
+    t.after(async () => { assert.ok(path.resolve(root).startsWith(prefix)); await rm(root, { recursive: true, force: true }); });
+    const base = path.join(root, 'public/coachs-corner');
+    const art = path.join(root, 'assets/coachs-corner/robots-v2');
+    await mkdir(art, { recursive: true });
+    await mkdir(path.join(base, 'audio'), { recursive: true });
+    await writeFile(path.join(base, 'coachs_corner_theme.mp3'), 'theme');
+    const makePng = (colour: string) => sharp({ create: { width: 16, height: 16, channels: 4, background: colour } }).png().toBuffer();
+    for (const [name, colour] of [['alpha', '#aa112280'], ['beta', '#22334480']] as const) {
+        const png = await makePng(colour);
+        await writeFile(path.join(art, `${name}.png`), png);
+        await sharp(png).webp().toFile(path.join(art, `${name}.webp`));
+    }
+    await generateAssets(root);
+    const buildPath = path.join(root, 'lib/coachs-corner/avif-build.json');
+    const manifestPath = path.join(root, 'lib/coachs-corner/media.json');
+    const expectedOrder = ['robots-v2/alpha.avif', 'robots-v2/beta.avif'];
+    assert.deepEqual(Object.keys(JSON.parse(await readFile(buildPath, 'utf8')).files), expectedOrder);
+    // Drop the earlier entry's WebP so it takes the AVIF-only second pass.
+    await rm(path.join(art, 'alpha.webp'));
+    await rm(path.join(art, 'alpha.png'));
+    await generateAssets(root);
+    assert.deepEqual(Object.keys(JSON.parse(await readFile(buildPath, 'utf8')).files), expectedOrder);
+    // Re-writing manifests with CRLF should not trigger a rewrite on the next run.
+    for (const file of [buildPath, manifestPath]) {
+        const lf = await readFile(file, 'utf8');
+        await writeFile(file, lf.replace(/\n/g, '\r\n'));
+    }
+    const buildMtime = (await stat(buildPath)).mtimeMs;
+    const manifestMtime = (await stat(manifestPath)).mtimeMs;
+    await generateAssets(root);
+    assert.equal((await stat(buildPath)).mtimeMs, buildMtime);
+    assert.equal((await stat(manifestPath)).mtimeMs, manifestMtime);
+});
