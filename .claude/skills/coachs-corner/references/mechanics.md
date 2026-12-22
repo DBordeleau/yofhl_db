@@ -57,7 +57,7 @@ Use the existing catalog only. No new art or sound is made in this workflow; if 
 - **Wardrobe:** the normal red, gold and ivory floral suit, with unprefixed gestures. Use another suit only if the owner asks (`alternate-1-`, `alternate-2-`, `alternate-3-`, `halloween-` prefixes on every Don gesture; see `docs/coachs-corner.md#dons-suits`).
 - **Lapel:** `lapel: poppy` in the front matter puts a Remembrance poppy on both hosts for the whole episode, with any suit. Only when the owner asks.
 - **Don gestures:** rest, point, thumbs, angry, surprised, lean, stare, pause, tie, mic, pound-ready, pound. **Ron:** rest, skeptical, warning, surprised, down.
-- **Deliveries:** normal, yell, sneak, deadpan, firm, mock, warm. `!!…!!` is a yell, `**…**` firm, `{warm: …}` a span.
+- **Deliveries:** normal, yell, sneak, deadpan, firm, mock, warm. `!!…!!` is a yell, `**…**` firm, `{warm: …}` a span. A delivery in the line's parentheses colours every word outside a span, so it goes there only when the whole line is spoken that way. A warm opener followed by pointing or facts is a span: `DON (thumbs): {warm: DuPont.} [beat] Calgary boy.` See `docs/coachs-corner.md#deliveries`.
 - **Effects:** `[fx: don happy 4s]` (daisies and sparkles with a twinkle), `[fx: don shocked 800ms]` (silent burst); either host. `sfx:` horn, whistle, buzzer, organ, sting, thud, desk-pound. Desk hit: `[don: pound-ready, 220ms]` then `[don: pound, sfx: desk-pound, 480ms]`.
 - **Camera:** `cam:` wide, don, ron, close don, close ron, monitor, auto.
 - **Monitor:** off, bars, static, logo, title, team, matchup (add `final` for completed), pick, stat (`with "Player"` for a headshot), list, standings, compare, numbers, gap, player. Syntax in `docs/coachs-corner.md#monitor-graphics`.
