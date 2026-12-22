@@ -209,7 +209,7 @@ try {
     });
 
     await check('known params return 200 and cache on repeat requests', async () => {
-        for (const p of ['/player/003fj', '/teams/5', '/season/2026', '/awards/Jagr_Cup', '/coachs-corner/2027-week-6-recap']) {
+        for (const p of ['/player/003fj', '/teams/5', '/season/2026', '/awards/Jagr_Cup', '/coachs-corner/2027-week-6-recap', '/compare/teams']) {
             const first = await fetch(`${base}${p}`);
             await first.text();
             assert.equal(first.status, 200, `${p} first hit expected 200, got ${first.status}`);
@@ -262,6 +262,29 @@ try {
             await res.text();
             assert.equal(res.status, 200, `${p} after revalidateTag expected 200, got ${res.status}`);
         }
+    });
+
+    await check('Compare teams serves its cached page until its tags expire, then shows a newly stored game', async () => {
+        const meetings = async () => {
+            const res = await fetch(`${base}/compare/teams`);
+            const html = await res.text();
+            assert.equal(res.status, 200, `/compare/teams expected 200, got ${res.status}`);
+            return { cache: res.headers.get('x-nextjs-cache'), count: Number(html.match(/>(\d+) meetings/)?.[1]) };
+        };
+        const { count } = await meetings();
+        assert.ok(count > 0, 'The cached HTML should hold the default pair\'s regular-season meetings');
+        await pg.exec(`
+            insert into league.matchups
+                (season_year, stage, round, bracket, slot, away_team_season_id, home_team_season_id, away_score, home_score, winner_team_season_id)
+            values
+                (2027, 'regular', 1, 'championship', 1, 61, 51, 88, 97, 51);
+        `);
+        assert.deepEqual(await meetings(), { cache: 'HIT', count }, 'The page should stay cached until its tags expire');
+
+        const reval = await fetch(`${base}/api/revalidate`, { method: 'POST', headers: { authorization: `Bearer ${REVALIDATE_SECRET}` } });
+        assert.equal(reval.status, 200, `revalidate expected 200, got ${reval.status}`);
+        assert.equal((await meetings()).count, count + 1, 'The page should count the new game after its tags expire');
+        assert.deepEqual(await meetings(), { cache: 'HIT', count: count + 1 }, 'The new page should be cached');
     });
 
     console.log(`All ${results.length} dynamic-route production checks passed.`);
