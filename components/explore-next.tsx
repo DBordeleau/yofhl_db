@@ -1,5 +1,5 @@
-import Link from 'next/link';
 import Arrow from '@/components/arrow';
+import CompareTeamsLink from '@/components/compare/compare-teams-link';
 import { exploreLinks, type ExploreLink } from '@/lib/explore';
 import styles from './explore-next.module.css';
 
@@ -10,10 +10,10 @@ export default function ExploreNext({ links, currentHref, title = 'Explore next'
     return <nav aria-label={title} className={styles.band}>
         <h2 className={styles.title}>{title}</h2>
         <ul className={styles.links}>{items.map(item => <li key={item.href}>
-            <Link prefetch={false} href={item.href} className={styles.link}>
+            <CompareTeamsLink prefetch={false} href={item.href} className={styles.link}>
                 <span className={styles.reason}>{item.reason}</span>
                 <strong>{item.title} <Arrow className={styles.arrow} /></strong>
-            </Link>
+            </CompareTeamsLink>
         </li>)}</ul>
     </nav>;
 }

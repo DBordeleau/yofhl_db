@@ -2,10 +2,10 @@
 
 import { useState, useTransition } from 'react';
 import Image from 'next/image';
-import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AnimatePresence, motion, MotionConfig, useReducedMotion } from 'framer-motion';
 import TeamBadge from '@/components/team-badge';
+import CompareTeamsLink from '@/components/compare/compare-teams-link';
 import SeasonLinks from '@/components/season-links';
 import { TrophyArt } from '@/components/trophy-icons';
 import { catalogueAward } from '@/lib/awards';
@@ -63,13 +63,13 @@ function RecordStandings({ record, teams, scoped }: { record: RecordList; teams:
                     ? <ul className={styles.recordHolders}>
                         {holders.slice(0, 4).map(holder => <li key={holder.id} className={styles.recordHolder}>
                             <HolderMark entry={holder} teams={teams} size={holders.length === 2 ? 60 : 48} />
-                            <div><Link href={holder.href}>{holder.name}</Link><p><SeasonLinks text={holder.detail} /></p></div>
+                            <div><CompareTeamsLink href={holder.href}>{holder.name}</CompareTeamsLink><p><SeasonLinks text={holder.detail} /></p></div>
                         </li>)}
                         {holders.length > 4 ? <li className={styles.moreHolders}>+{holders.length - 4} more</li> : null}
                     </ul>
                     : <div className={styles.recordHolder}>
                         <HolderMark entry={first} teams={teams} size={76} />
-                        <div><Link href={first.href}>{first.name}</Link><p><SeasonLinks text={first.detail} /></p></div>
+                        <div><CompareTeamsLink href={first.href}>{first.name}</CompareTeamsLink><p><SeasonLinks text={first.detail} /></p></div>
                     </div>}
             </div>
             <div className={styles.recordHeroStat}>
@@ -86,7 +86,7 @@ function RecordStandings({ record, teams, scoped }: { record: RecordList; teams:
                 return <motion.li key={entry.id} className={`${styles.row} ${entry.rank === 1 ? styles.firstPlace : ''}`}
                     initial={reducedMotion ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .3, delay: delay(index) }}>
                     <span className={styles.rank}>{String(entry.rank).padStart(2, '0')}</span>
-                    <div className={styles.rankedName}><HolderMark entry={entry} teams={teams} /><span><Link href={entry.href}><b>{entry.name}</b></Link><small><SeasonLinks text={entry.detail} /></small></span></div>
+                    <div className={styles.rankedName}><HolderMark entry={entry} teams={teams} /><span><CompareTeamsLink href={entry.href}><b>{entry.name}</b></CompareTeamsLink><small><SeasonLinks text={entry.detail} /></small></span></div>
                     <span className={styles.viz} aria-hidden="true">{pips
                         ? <span className={styles.pips}>{Array.from({ length: entry.value }, (_, pip) => <motion.span key={pip} className={styles.pip}
                             initial={reducedMotion ? false : { opacity: 0, y: 8, scale: .6 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ type: 'spring', stiffness: 520, damping: 22, delay: delay(index) + .12 + pip * .045 }} />)}</span>

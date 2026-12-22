@@ -4,6 +4,7 @@ import TeamBadge from '@/components/team-badge';
 import { getRecordGame } from '@/lib/records/data';
 import { formatFpts, seasonLabel, teamSeasonHref } from '@/lib/league';
 import styles from '@/components/records/records.module.css';
+import CompareTeamsLink from '@/components/compare/compare-teams-link';
 import ExploreNext from '@/components/explore-next';
 import { getSeasonArchive } from '@/lib/data/league';
 import { teamComparisonHref } from '@/lib/compare/state';
@@ -35,7 +36,7 @@ export default async function RecordGame({ params }: { params: Promise<{ id: str
                 return <div key={side.id}><TeamBadge logo={team?.LogoUrl ?? null} abbreviation={team?.Abbreviation ?? null} teamName={side.name} size={80} ring="none" />
                     {index === 0 ? <h1>{side.name}</h1> : <h2>{side.name}</h2>}<strong className={game.winner === side.id ? styles.winner : undefined}>{formatFpts(side.points)}</strong></div>;
             })}</div>
-            <div className={styles.scoreLinks}><Link href={`/compare/teams?a=${game.away}&b=${game.home}&stage=regular`}>Head-to-head history ↗</Link><Link href={teamSeasonHref(game.year, game.winner ?? game.away)}>Season standings ↗</Link></div>
+            <div className={styles.scoreLinks}><CompareTeamsLink href={`/compare/teams?a=${game.away}&b=${game.home}&stage=regular`}>Head-to-head history ↗</CompareTeamsLink><Link href={teamSeasonHref(game.year, game.winner ?? game.away)}>Season standings ↗</Link></div>
         </div>
         <table className={styles.periodTable}><caption>That period around the league</caption><thead><tr><th scope="col">#</th><th scope="col">Team</th><th scope="col">FPts</th></tr></thead><tbody>{scores.map(side => <tr key={side.id} className={sides.some(s => s.id === side.id) ? styles.selectedGame : undefined}><td>{scores.findIndex(s => s.points === side.points) + 1}</td><th scope="row"><Link href={teamSeasonHref(game.year, side.id)}>{side.name}</Link></th><td>{formatFpts(side.points)}</td></tr>)}</tbody></table>
         <ExploreNext currentHref={`/records/game/${game.id}`} links={[
