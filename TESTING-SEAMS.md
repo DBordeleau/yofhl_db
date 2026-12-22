@@ -94,7 +94,7 @@ Test file patterns: `*.test.ts` `*.test.mjs`
 - Module: the live season's production source.
 - Interface: the same six operations as exported by `lib/fantrax/live-season.ts`, over the disposable league and a fake Fantrax fetch.
 - Path: `lib/fantrax/`
-- Covers: what only the production source does, which the in-memory source replaces: the saved snapshot's stored rows, the guard against an older overlapping Fantrax refresh, the caches, one saved snapshot lookup per read, the saved snapshot going stale after a day, and the website reads a stale season uses.
+- Covers: what only the production source does, which the in-memory source replaces: the saved snapshot's stored rows, the guard against an older overlapping Fantrax refresh, the caches, one saved snapshot lookup per read, the saved snapshot going stale after a day, a finished week's scores being fetched after its end, and the website reads a stale season uses.
 - Misses: how the live season is put together, which the Live season entry covers.
 - Seam builder: `lib/fantrax/testing/fake-fantrax.ts` with the disposable league.
 
