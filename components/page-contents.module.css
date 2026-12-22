@@ -1,9 +1,3 @@
-/* Body overflow must not create a second scroll container above the sticky contents. */
-:global(body):has(.layout),
-:global(body):has(.bar) {
-    overflow-x: clip;
-}
-
 .layout {
     margin-top: 24px;
 }
