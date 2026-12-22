@@ -34,6 +34,8 @@ Report the actual compiled runtime and Don/Ron word balance as diagnostics. Watc
 
 Check monitor cuts against the words they illustrate. An inline graphic at the end of a score-reading line appears only after that score is spoken, and can linger while the next matchup begins. Put each roundup card at its introduction, then verify there is enough reading time. Long speaking passages generally need a talking mouth pair; inspect single-image poses such as `lean` in playback before holding them through a speech.
 
+Watch where each line-wide delivery ends. A delivery in a line's parentheses colours every word outside a span, so a warm opener written as `DON (thumbs, warm):` keeps the facts and pointing after it gold. Move it into `{warm: …}` spans around the words that carry it ([deliveries](../../../../docs/coachs-corner.md#deliveries)).
+
 For a new physical beat, review [preparation, contact and sound](production.md#physical-actions) together. Check whether its intensity matches Don's actual mood and whether Ron's reaction serves the exchange. Observe the effect starting and clearing in motion. Record separately whether the sound was heard, measured or accepted by the owner. The first rehearsal desk sound passed its scan but failed the owner's listening review.
 
 When artwork changed, verify the producer completed the [artwork checklist](../../../../docs/coachs-corner.md#adding-or-replacing-artwork). Inspect fullscreen and narrow layouts in the real player, AVIF quality against the WebP export, and mouth transitions with steady clothing and no visible face seams. Record actual quality differences and device/browser coverage in the review.

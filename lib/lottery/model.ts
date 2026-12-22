@@ -5,7 +5,6 @@ export const EASTERN_ZONE = 'America/Toronto';
 export const INTRO_MS = 12_000;
 export const REVEAL_MS = 10_000;
 export const FINALE_MS = 15_000;
-export const NAV_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 // The draw lists active franchises only, so defunct is implied.
 export type LotteryTeam = Omit<CurrentIdentity, 'defunct'>;
@@ -149,6 +148,3 @@ export function publicLottery(record: LotteryRecord, now: number): PublicLottery
         nextRevealAt: nextRevealAt === null ? null : new Date(nextRevealAt).toISOString(),
     };
 }
-
-export const navVisible = (lottery: Pick<PublicLottery, 'startsAt'>, now: number) =>
-    now >= new Date(lottery.startsAt).getTime() - NAV_WINDOW_MS;

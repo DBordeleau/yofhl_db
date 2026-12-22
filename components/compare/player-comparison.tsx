@@ -2,11 +2,11 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import Link from 'next/link';
 import { FiPlus, FiX } from 'react-icons/fi';
 import PageTitle from '@/components/page-title';
 import PlayerComparisonGraph from '@/components/player-comparison-graph';
 import CompareTabs from './compare-tabs';
+import LinkDeferringCompareTeams from './link-deferring-compare-teams';
 import ShareButton from '@/components/share/share-button';
 import ExploreNext from '@/components/explore-next';
 import { comparisonHref, parseComparison, type ComparisonState } from '@/lib/compare/state';
@@ -113,6 +113,6 @@ export default function PlayerComparison() {
         {state.ids.length > 1 && !complete && <p role="status" className="mt-5 text-sm text-ink-muted">The comparison needs every selected player. Waiting for player data, or remove an unavailable selection above.</p>}
         {complete && <PlayerComparisonGraph chart={chart} onMetricChange={metric => navigate({ ...state, metric })} />}
         <ExploreNext title="Explore these players" currentHref={canonical} links={players.map(player => ({ href: playerHref(player.id), title: player.name, reason: 'Career statistics, awards, and team history' }))} />
-        <p className="mt-5 text-sm text-ink-muted"><Link href="/compare/teams" className="inline-flex min-h-11 items-center font-bold text-rink-blue">Compare franchises instead →</Link></p>
+        <p className="mt-5 text-sm text-ink-muted"><LinkDeferringCompareTeams href="/compare/teams" className="inline-flex min-h-11 items-center font-bold text-rink-blue">Compare franchises instead →</LinkDeferringCompareTeams></p>
     </main>;
 }

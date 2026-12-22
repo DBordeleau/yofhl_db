@@ -3,6 +3,7 @@
 // in-memory adapter (memory-source.ts). Shapes here are already checked and in season years; Fantrax's own
 // response formats stay in the HTTP client (fantrax-client.ts).
 import { isDeepStrictEqual } from 'node:util';
+import { fetchedAfterEnd } from './cache-policy';
 
 /** one matchup on the schedule; an unseeded playoff slot is `{ TBD: true }` on both sides, and a bye has one side */
 export interface ScheduledMatchup {
@@ -62,16 +63,21 @@ export interface SourceCore {
 export type CapturedSeason = Pick<SourceCore, 'fetchedAt' | 'seasonYear' | 'weeks' | 'playoffs'> & { changed: boolean };
 
 /** a capture as a source stores it: its league responses and other sections, and each week's scores */
-type Capture = { scores: Record<number, object> };
+type Capture = { scores: Record<number, { fetchedAt: string }> };
 
 /**
- * The change rule: whether two captures hold the same Fantrax data. Only our own fetch times (on each section, the
- * league responses, the scoring leaders and the roster stats, and on each week's scores) are ignored; every other
- * difference counts, with no field whitelist, so a field Fantrax moves by itself costs one more save rather than
- * hiding a real change.
+ * The change rule: whether a new capture holds the same Fantrax data as the saved one. Only our own fetch times (on
+ * each section, the league responses, the scoring leaders and the roster stats, and on each week's scores) are
+ * ignored; every other difference counts, with no field whitelist, so a field Fantrax moves by itself costs one more
+ * save rather than hiding a real change. The one fetch time that counts is the first after a week ends: the same
+ * scores are now the week's final result, so that capture is a change.
  */
-export function sameCapture<T extends Capture>(a: T, b: T): boolean {
-    return isDeepStrictEqual(withoutFetchTimes(a), withoutFetchTimes(b));
+export function sameCapture<T extends Capture>(saved: T, captured: T, weeks: SourceWeek[]): boolean {
+    const finishesWeek = weeks.some(week => {
+        const before = saved.scores[week.number], after = captured.scores[week.number];
+        return before && after && !fetchedAfterEnd(before, week) && fetchedAfterEnd(after, week);
+    });
+    return !finishesWeek && isDeepStrictEqual(withoutFetchTimes(saved), withoutFetchTimes(captured));
 }
 
 function withoutFetchTimes(capture: Capture) {
@@ -142,6 +148,7 @@ export interface LiveSeasonSource {
     /** `fresh` reads the league and player directory from Fantrax, not the saved snapshot or the caches; the saved snapshot still serves its scores, leaders and roster stats */
     core(options: { fresh: boolean }): Promise<SourceCore>;
     // `core` is the one this source returned for the same read, so a source can serve these from what it read then.
+    /** once the week has ended, only scores fetched after its end */
     weekScores(week: SourceWeek, core: SourceCore): Promise<WeekScores>;
     scoringLeaders(core: SourceCore): Promise<SourceLeaders>;
     rosterStats(core: SourceCore): Promise<RosterStats>;
@@ -162,7 +169,7 @@ export interface LiveSeasonSource {
     setManualFinalWeek(seasonYear: number, week: number, final: boolean): Promise<void>;
     /**
      * Capture every Fantrax request, then save the capture as the saved snapshot and publish it, unless it matches
-     * the saved snapshot apart from the capture's own fetch times (`sameCapture`). Saves only if every request
+     * the saved snapshot by the change rule (`sameCapture`). Saves only if every request
      * succeeds.
      */
     capture(): Promise<CapturedSeason>;

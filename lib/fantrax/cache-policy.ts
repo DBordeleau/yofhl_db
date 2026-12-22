@@ -10,6 +10,10 @@ export function scoresAreArchived(endDate: string, now = Date.now()) {
     return now >= Date.parse(endDate) + CORRECTION_WINDOW_MS;
 }
 
+/** Whether a week's scores were fetched after it ended. Only then can they be shown as its final result. */
+export const fetchedAfterEnd = (scores: { fetchedAt: string }, week: Pick<SourceWeek, 'endDate'>) =>
+    Date.parse(scores.fetchedAt) > Date.parse(week.endDate);
+
 /**
  * Whether a season's schedule is over for good (GLOSSARY.md, "Frozen season"): its last week has ended and that
  * week's correction window has closed. False for a schedule with no weeks.

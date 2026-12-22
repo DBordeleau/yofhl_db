@@ -59,7 +59,7 @@ export function createMemorySource(state: MemoryState): LiveSeasonSource {
         },
         capture: async () => {
             for (const request of ['core', 'scores', 'leaders', 'rosterStats'] as const) fantrax(request);
-            const changed = !state.saved || !sameCapture(state.saved, state.fantrax);
+            const changed = !state.saved || !sameCapture(state.saved, state.fantrax, state.fantrax.core.weeks);
             if (changed) {
                 state.saved = structuredClone(state.fantrax);
                 state.savedIsStale = false;

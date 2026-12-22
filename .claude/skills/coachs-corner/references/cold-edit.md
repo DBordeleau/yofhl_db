@@ -22,6 +22,7 @@ For each, find the draft's best and worst example and compare it with the pilot 
 10. **Facts.** Read every number on screen and every factual Ron line against `facts.json` or a dated source in `brief.md`. Points vs fantasy points, games vs player games, final vs in-progress. A deliberate Don exaggeration is fine if the audience can tell; note it.
 11. **Owner's notes.** Every "must include" is in, or its gap is explained.
 12. **Shape.** The opening starts an argument, the middle develops one obsession, the ending closes something from this episode.
+13. **Line-wide deliveries.** List every line with a delivery in its parentheses, `warm` first. Read each word outside a span: every one should be spoken that way. Where the line turns to pointing, arguing or facts, move the delivery into spans around the words that carry it ([deliveries](../../../../docs/coachs-corner.md#deliveries)).
 
 ## Then rewrite
 
