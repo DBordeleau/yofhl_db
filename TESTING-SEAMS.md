@@ -694,7 +694,7 @@ Test file patterns: `*.test.ts` `*.test.mjs`
 
 ## Not-found rewrites
 
-- Module: the `afterFiles` rewrites in `next.config.ts` that send an unknown or malformed Player ID, franchise ID, season year, award or episode slug to the 404 page.
+- Module: the `afterFiles` rewrites in `next.config.ts` that send an unknown or malformed Player ID, franchise ID, season year, award, episode slug or matchup record's game ID to the 404 page.
 - Interface: the config's `rewrites()`, each compiled with Next's `buildCustomRoute` and then with a copy of Vercel's `afterFiles` transform.
 - Path: `scripts/`
 - Covers: which paths the rewrites send to the 404 page on Vercel, where an in-app navigation reaches them with an RSC suffix that `next start` never adds, so `npm run test:routes:production` can't see it.
