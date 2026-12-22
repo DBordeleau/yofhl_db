@@ -62,6 +62,17 @@ async function databaseBridge(t: TestContext) {
 const studioNames = (facts: { teams: StudioTeam[] }) => facts.teams.map(team => [team.id, team.name, team.abbreviation, team.owner, team.logo]);
 const databaseTeams = [[1, 'Home Renamed', 'HOME', 'Hank Holder', '/team-logos/1/new.webp'], [2, 'Away Team', 'AWAY', 'Alice Away', null]];
 
+async function runTsx(cwd: string, args: string[], env: Record<string, string>) {
+    const child = spawn(process.execPath, ['--import', tsx, ...args], { cwd, env: { ...process.env, ...env } });
+    let stdout = '', stderr = '';
+    child.stdout.setEncoding('utf8').on('data', chunk => { stdout += chunk; });
+    child.stderr.setEncoding('utf8').on('data', chunk => { stderr += chunk; });
+    const timer = setTimeout(() => child.kill(), 60_000);
+    const [status] = await once(child, 'close') as [number | null];
+    clearTimeout(timer);
+    return { status, stdout, stderr };
+}
+
 async function workspace(t: TestContext) {
     const { client: pg, port } = await databaseBridge(t);
     const prefix = path.join(os.tmpdir(), 'coachs-recap-cli-');
@@ -105,16 +116,9 @@ async function workspace(t: TestContext) {
                 if (!result) throw new Error('Unexpected source request: ' + url.href);
                 return Response.json(endpoint === 'getMatchupScores' ? { ...result, period: Number(url.searchParams.get('period')) } : result);
             };`;
-        const child = spawn(process.execPath, ['--import', tsx, '--import', `data:text/javascript,${encodeURIComponent(preload)}`, cli, ...args], {
-            cwd: root, env: { ...process.env, YOFHL_LEAGUE_CONFIG: path.join(root, 'league.json'), DATABASE_URL_V2: 'postgresql://test:test@localhost/test', TSX_TSCONFIG_PATH: path.resolve('tsconfig.json'), ...env },
+        return runTsx(root, ['--import', `data:text/javascript,${encodeURIComponent(preload)}`, cli, ...args], {
+            YOFHL_LEAGUE_CONFIG: path.join(root, 'league.json'), DATABASE_URL_V2: 'postgresql://test:test@localhost/test', TSX_TSCONFIG_PATH: path.resolve('tsconfig.json'), ...env,
         });
-        let stdout = '', stderr = '';
-        child.stdout.setEncoding('utf8').on('data', chunk => { stdout += chunk; });
-        child.stderr.setEncoding('utf8').on('data', chunk => { stderr += chunk; });
-        const timer = setTimeout(() => child.kill(), 60_000);
-        const [status] = await once(child, 'close') as [number | null];
-        clearTimeout(timer);
-        return { status, stdout, stderr };
     };
     return { root, dir, files, run, pg };
 }
@@ -250,8 +254,8 @@ test('compiled modules cached by a CLI run on the fake clock survive another tsx
     await writeFile(path.join(temp, expired), '{}');
     const other = path.join(root, 'other.ts');
     await writeFile(other, 'export const compiled: boolean = true;');
-    const [status] = await once(spawn(process.execPath, ['--import', tsx, other], { cwd: root, env: { ...process.env, ...env }, stdio: 'ignore' }), 'close');
-    assert.equal(status, 0);
+    const compiled = await runTsx(root, [other], env);
+    assert.equal(compiled.status, 0, compiled.stdout + compiled.stderr);
     const left = new Set(await cachedModules());
     assert.ok(!left.has(expired), 'the other process deleted expired modules');
     assert.equal(cached.filter(name => left.has(name)).length, cached.length, 'cached modules left after the other process');
