@@ -6,6 +6,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { FiPlus } from 'react-icons/fi';
 import TeamBadge from '@/components/team-badge';
 import Arrow from '@/components/arrow';
+import { holdPage } from '@/components/hold-page';
 import type { FranchiseCard } from '@/lib/data/league';
 import type { Chase } from '@/lib/records/model';
 import { seasonLabel } from '@/lib/league';
@@ -21,11 +22,8 @@ function ChaseDetail({ chase, year, close }: { chase: Chase; year: number; close
     const [closing, setClosing] = useState(false);
     const reducedMotion = useReducedMotion();
     useEffect(() => {
-        const element = dialog.current;
-        element?.showModal();
-        const overflow = document.body.style.overflow;
-        document.body.style.overflow = 'hidden';
-        return () => { document.body.style.overflow = overflow; };
+        dialog.current?.showModal();
+        return holdPage();
     }, []);
     useEffect(() => {
         if (!closing) return;
