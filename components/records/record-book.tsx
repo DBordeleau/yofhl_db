@@ -1,9 +1,9 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import Image from 'next/image';
-import { useRouter, useSearchParams } from 'next/navigation';
 import { AnimatePresence, motion, MotionConfig, useReducedMotion } from 'framer-motion';
+import { markPendingScript, useCachedAddress } from '@/components/cached-address';
 import TeamBadge from '@/components/team-badge';
 import LinkDeferringCompareTeams from '@/components/compare/link-deferring-compare-teams';
 import SeasonLinks from '@/components/season-links';
@@ -12,12 +12,16 @@ import { catalogueAward } from '@/lib/awards';
 import { PLAYER_STATS } from '@/lib/records/player-stats';
 import { ChaseHero, number } from './chases';
 import GoldDust from './gold-dust';
-import type { getRecordBook } from '@/lib/records/data';
+import { parseRecordFilter, RECORD_PARAMS, recordFilterQuery } from '@/lib/records/filter';
+import { createResultCache } from '@/lib/result-cache';
+import type { getRecordBook, getRecords } from '@/lib/records/data';
 import type { Category, Entry, RecordList } from '@/lib/records/model';
 import { seasonLabel } from '@/lib/league';
 import styles from './records.module.css';
 
 type Book = Awaited<ReturnType<typeof getRecordBook>>;
+type FilteredRecords = Awaited<ReturnType<typeof getRecords>>;
+const markPending = markPendingScript(RECORD_PARAMS);
 const categories: { id: Category; name: string }[] = [
     { id: 'teams', name: 'Teams' }, { id: 'players', name: 'Players' },
     { id: 'matchups', name: 'Matchups' }, { id: 'honours', name: 'Honours' },
@@ -101,23 +105,43 @@ function RecordStandings({ record, teams, scoped }: { record: RecordList; teams:
     </>;
 }
 
-export default function RecordBook({ book, team, position }: { book: Book; team?: number; position?: string }) {
-    const router = useRouter();
-    const search = useSearchParams();
-    const [pending, startTransition] = useTransition();
+/** The records for a filter's query: the page's own for an empty one, otherwise loaded, with the last ones kept until they arrive. */
+function useRecords(book: Book, query: string) {
+    const [loaded, setLoaded] = useState<{ query: string; records: FilteredRecords }>({ query: '', records: book });
+    const [failed, setFailed] = useState(false);
+    const [attempt, setAttempt] = useState(0);
+    const results = useMemo(() => createResultCache<FilteredRecords>(), []);
+    useEffect(() => {
+        setFailed(false);
+        if (!query) { setLoaded({ query, records: book }); return; }
+        const controller = new AbortController();
+        results.load(`/api/records?${query}`, controller.signal)
+            .then(records => { if (!controller.signal.aborted) setLoaded({ query, records }); })
+            .catch(() => { if (!controller.signal.aborted) setFailed(true); });
+        return () => controller.abort();
+    }, [book, query, attempt, results]);
+    return { shown: query ? loaded.records : book, pending: query !== '' && loaded.query !== query && !failed, failed, retry: () => setAttempt(attempt + 1) };
+}
+
+export default function RecordBook({ book }: { book: Book }) {
+    const { ready, params: search } = useCachedAddress();
+    const { shown, pending, failed, retry } = useRecords(book, recordFilterQuery(parseRecordFilter(search), book.format));
+    const { team, position } = shown;
+    const archive = useRef<HTMLElement>(null);
+    // Reveals the records in the same paint that first draws the ones the address names.
+    useLayoutEffect(() => {
+        if (ready && !pending) archive.current?.removeAttribute('data-pending');
+    }, [ready, pending]);
     const reducedMotion = useReducedMotion();
     const category = categories.find(c => c.id === search.get('category'))?.id ?? 'teams';
-    const records = book.records.filter(r => r.category === category);
+    const records = shown.records.filter(r => r.category === category);
     const record = records.find(r => r.id === search.get('record')) ?? records[0];
     const selectedTeam = book.teams.find(t => t.ID === team);
 
-    function navigate(values: Record<string, string>, fetch = false) {
+    function navigate(values: Record<string, string>) {
         const params = new URLSearchParams(search.toString());
         for (const [key, value] of Object.entries(values)) value ? params.set(key, value) : params.delete(key);
-        const url = `/records${params.size ? `?${params}` : ''}`;
-        // Category and metric changes use the rankings already on the page.
-        if (fetch) startTransition(() => router.push(url, { scroll: false }));
-        else window.history.pushState(null, '', url);
+        window.history.pushState(null, '', `/records${params.size ? `?${params}` : ''}`);
     }
 
     const title = <><p className={styles.brand}><span>YOFHL</span></p><h1 className={styles.title}>Record<span>book</span></h1></>;
@@ -127,17 +151,18 @@ export default function RecordBook({ book, team, position }: { book: Book; team?
             {book.liveYear ? <ChaseHero chases={book.chases} teams={book.teams} year={book.liveYear}>{title}</ChaseHero>
                 : <div className={`${styles.wrap} ${styles.heroGrid}`}><div className={styles.heroTitle}>{title}</div><div className={styles.horizon}><h2 id="chases-heading" className={styles.horizonHeading}>On the horizon</h2><p className={styles.heroEmpty}>Current scoring is unavailable.</p></div></div>}
         </section>
-        <section id="record-archive" className={`${styles.wrap} ${styles.archive}`} aria-label="League records">
+        <section ref={archive} id="record-archive" className={`${styles.wrap} ${styles.archive}`} aria-label="League records" suppressHydrationWarning>
+            {!ready && <script dangerouslySetInnerHTML={{ __html: markPending }} />}
             <div className={styles.archiveToolbar}>
                 <nav aria-label="Record categories" className={styles.tabs}>{categories.map(c => <button type="button" key={c.id} aria-pressed={category === c.id} onClick={() => navigate({ category: c.id, record: '' })}>
                     {category === c.id ? <motion.span className={styles.activeTab} layoutId="record-category" transition={{ type: 'spring', stiffness: 460, damping: 38 }} /> : null}<span>{c.name}</span>
                 </button>)}</nav>
                 <div className={styles.filters}>
                     {category === 'players' ? <>
-                        <label className={styles.select}><span>Stat</span><select disabled={pending} value={book.stat ?? ''} onChange={event => navigate({ stat: event.target.value, record: '', ...(event.target.value && position === 'G' ? { position: '' } : {}) }, true)}><option value="">FPts</option>{PLAYER_STATS.map(stat => <option key={stat.id} value={stat.id}>{stat.label}</option>)}</select></label>
-                        <label className={styles.select}><span>Position</span><select disabled={pending} value={position ?? ''} onChange={event => navigate({ position: event.target.value }, true)}><option value="">All positions</option>{(book.stat ? ['C', 'LW', 'RW', 'D'] : ['C', 'LW', 'RW', 'D', 'G']).map(p => <option key={p}>{p}</option>)}</select></label>
-                    </> : <label className={`${styles.select} ${styles.wideSelect}`}><span>Franchise</span><select disabled={pending} value={team ?? ''} onChange={event => navigate({ team: event.target.value }, true)}><option value="">All franchises</option>{[...book.teams].sort((a, b) => Number(a.defunct) - Number(b.defunct) || a.Team.localeCompare(b.Team)).map(t => <option key={t.ID} value={t.ID}>{t.Team}{t.defunct ? ' (defunct)' : ''}</option>)}</select></label>}
-                    {category === 'matchups' ? <label className={styles.select}><span>Format</span><select disabled={pending} value={book.format} onChange={event => navigate({ format: event.target.value }, true)}>{book.formats.map(f => <option key={f.id} value={f.id}>{f.label}</option>)}</select></label> : null}
+                        <label className={styles.select}><span>Stat</span><select disabled={pending} value={shown.stat ?? ''} onChange={event => navigate({ stat: event.target.value, record: '', ...(event.target.value && position === 'G' ? { position: '' } : {}) })}><option value="">FPts</option>{PLAYER_STATS.map(stat => <option key={stat.id} value={stat.id}>{stat.label}</option>)}</select></label>
+                        <label className={styles.select}><span>Position</span><select disabled={pending} value={position ?? ''} onChange={event => navigate({ position: event.target.value })}><option value="">All positions</option>{(shown.stat ? ['C', 'LW', 'RW', 'D'] : ['C', 'LW', 'RW', 'D', 'G']).map(p => <option key={p}>{p}</option>)}</select></label>
+                    </> : <label className={`${styles.select} ${styles.wideSelect}`}><span>Franchise</span><select disabled={pending} value={team ?? ''} onChange={event => navigate({ team: event.target.value })}><option value="">All franchises</option>{[...book.teams].sort((a, b) => Number(a.defunct) - Number(b.defunct) || a.Team.localeCompare(b.Team)).map(t => <option key={t.ID} value={t.ID}>{t.Team}{t.defunct ? ' (defunct)' : ''}</option>)}</select></label>}
+                    {category === 'matchups' ? <label className={styles.select}><span>Format</span><select disabled={pending} value={shown.format} onChange={event => navigate({ format: event.target.value })}>{book.formats.map(f => <option key={f.id} value={f.id}>{f.label}</option>)}</select></label> : null}
                 </div>
             </div>
             <div className={styles.explorer}>
@@ -150,8 +175,9 @@ export default function RecordBook({ book, team, position }: { book: Book; team?
                 </aside>
                 <div className={styles.results} aria-busy={pending} aria-labelledby="selected-record-heading">
                     {pending ? <motion.div className={styles.loadingLine} initial={{ scaleX: 0 }} animate={{ scaleX: .9 }} transition={{ duration: 2, ease: 'easeOut' }} role="status"><span className="sr-only">Updating records</span></motion.div> : null}
+                    {failed ? <p role="alert" className={styles.failed}>Could not load these records. <button type="button" onClick={retry}>Retry</button></p> : null}
                     <AnimatePresence mode="wait" initial={false}>
-                        {record ? <motion.div key={`${record.id}-${team}-${position}-${book.format}`} initial={{ opacity: 0, y: reducedMotion ? 0 : 8 }} animate={{ opacity: pending ? .45 : 1, y: 0 }} exit={{ opacity: 0, y: reducedMotion ? 0 : -5 }} transition={{ duration: reducedMotion ? 0 : .16 }}>
+                        {record ? <motion.div key={`${record.id}-${team}-${position}-${shown.format}`} initial={{ opacity: 0, y: reducedMotion ? 0 : 8 }} animate={{ opacity: pending ? .45 : 1, y: 0 }} exit={{ opacity: 0, y: reducedMotion ? 0 : -5 }} transition={{ duration: reducedMotion ? 0 : .16 }}>
                             <RecordStandings record={record} teams={book.teams} scoped={!!selectedTeam && category !== 'players'} />
                         </motion.div> : <p className={styles.empty}>No records available.</p>}
                     </AnimatePresence>

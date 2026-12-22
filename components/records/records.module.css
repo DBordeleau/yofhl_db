@@ -89,7 +89,11 @@
 .scope { margin: 14px 16px 0; font-size: 12px; color: var(--faint); }
 .results { position: relative; min-width: 0; overflow: hidden; background: #fff; border: 1px solid #d8e2ec; border-radius: 10px; }
 .loadingLine { position: absolute; z-index: 5; top: 0; left: 0; width: 100%; height: 3px; background: var(--red); transform-origin: left; }
+.failed { padding: 12px 36px; border-bottom: 1px solid #e8edf3; font-size: 14px; color: #b00d28; }
+.failed button { min-height: 44px; margin-left: 8px; font-weight: 800; text-decoration: underline; text-underline-offset: 3px; }
 .empty { padding: 50px 28px; color: #68758a; }
+/* The page's script marks the records pending when the address names any, until those are drawn. */
+.archive[data-pending] > * { visibility: hidden; }
 
 /* record holder */
 .recordHero { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 24px; min-height: 236px; padding: 30px 36px; overflow: hidden; isolation: isolate; color: #fff; background: var(--navy); }
