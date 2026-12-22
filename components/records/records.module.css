@@ -6,10 +6,11 @@
 /* hero: title beside the featured chase, over the gold dust */
 .hero { position: relative; overflow: clip; isolation: isolate; color: #fff; background: var(--navy); }
 .heroGrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr); gap: 56px; align-items: center; padding-block: 60px 52px; }
-.heroTitle { animation: heroIn .75s .08s cubic-bezier(.2,.7,.2,1) both; }
+.heroTitle { container-type: inline-size; animation: heroIn .75s .08s cubic-bezier(.2,.7,.2,1) both; }
 .brand { display: flex; margin-bottom: 22px; }
 .brand > span { display: inline-flex; align-items: center; height: 44px; padding: 2px 28px 0 26px; background: linear-gradient(180deg, #df1a3c, #b00d28); font-size: 28px; line-height: 1; font-weight: 900; font-style: italic; font-stretch: 118%; letter-spacing: -.035em; text-shadow: 0 1px 1px #5a0010; clip-path: polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%); }
-.title { font-size: 116px; line-height: .84; font-weight: 900; font-style: italic; font-stretch: 115%; letter-spacing: -.045em; text-transform: uppercase; text-shadow: 0 6px 30px #050c1880; }
+/* 20cqi keeps "Record" inside its column, so the horizon card never covers it */
+.title { font-size: min(116px, 20cqi); line-height: .84; font-weight: 900; font-style: italic; font-stretch: 115%; letter-spacing: -.045em; text-transform: uppercase; text-shadow: 0 6px 30px #050c1880; }
 .title > span { display: block; margin-top: 8px; font-stretch: 100%; color: transparent; -webkit-text-stroke: 2px var(--sky); text-shadow: none; }
 .horizon { min-width: 0; animation: heroIn .75s .2s cubic-bezier(.2,.7,.2,1) both; }
 .horizonTop { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
@@ -228,7 +229,7 @@
 @media (min-width: 1800px) {
     .heroGrid { gap: 72px; padding-block: 76px 64px; }
     .brand > span { height: 52px; padding: 2px 32px 0 30px; font-size: 34px; }
-    .title { font-size: 148px; }
+    .title { font-size: min(148px, 20cqi); }
     .horizonTop h2, .horizonHeading { font-size: 16px; }
     .pills button { min-height: 40px; padding: 0 18px; font-size: 14px; }
     .feature { padding: 32px 38px 30px; }
@@ -284,7 +285,7 @@
 /* 1440p and up */
 @media (min-width: 2300px) {
     .brand > span { height: 60px; padding: 2px 36px 0 34px; font-size: 40px; }
-    .title { font-size: 172px; }
+    .title { font-size: min(172px, 20cqi); }
     .featureName { font-size: 76px; }
     .featureGap { font-size: 160px; }
     .featureTo b { font-size: 42px; }
@@ -312,7 +313,7 @@
     .heroGrid { gap: 30px; padding-block: 36px 28px; }
     .brand { margin-bottom: 16px; }
     .brand > span { height: 36px; padding: 2px 22px 0 20px; font-size: 22px; clip-path: polygon(11px 0, 100% 0, calc(100% - 11px) 100%, 0 100%); }
-    .title { font-size: 66px; }
+    .title { font-size: min(66px, 20cqi); }
     .title > span { -webkit-text-stroke-width: 1.5px; }
     .horizonTop { flex-wrap: wrap; }
     .feature { padding: 20px 18px; }
