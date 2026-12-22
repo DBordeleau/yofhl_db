@@ -19,7 +19,7 @@ import BallotReminder from '@/components/award-vote/ballot-reminder';
 import { KEEPERS_ENABLED } from '@/lib/keepers/model';
 import { PICKEM_LAUNCH } from '@/lib/pickem/settings';
 import Arrow from '@/components/arrow';
-import CompareTeamsLink from '@/components/compare/compare-teams-link';
+import LinkDeferringCompareTeams from '@/components/compare/link-deferring-compare-teams';
 import MobileNav, { type MobileSheet } from '@/components/navigation/mobile-nav';
 import { clubName } from '@/lib/team-identity';
 import { isPrivateRoute } from '@/lib/navigation';
@@ -104,7 +104,7 @@ const Header: React.FC<NavData> = ({ listedAwards, seasonArchive, franchises, al
     }, [open]);
 
     const close = () => setOpen(null);
-    const sideLink = (href: string, label: React.ReactNode) => <CompareTeamsLink href={href} onClick={close}>{label} <Arrow /></CompareTeamsLink>;
+    const sideLink = (href: string, label: React.ReactNode) => <LinkDeferringCompareTeams href={href} onClick={close}>{label} <Arrow /></LinkDeferringCompareTeams>;
 
     const playerLinks = <>
         {sideLink('/stats/all-time/all', 'All-time leaderboard')}
