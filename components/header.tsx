@@ -4,7 +4,6 @@ import React, { useState, useEffect, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { AnimatePresence, motion } from "framer-motion";
 import type { BannerSeason } from "@/lib/data/league";
 import type { SeasonArchive } from "@/lib/seasons";
 import { awardHref, type AwardSummary } from "@/lib/awards";
@@ -19,6 +18,7 @@ import BallotReminder from '@/components/award-vote/ballot-reminder';
 import { KEEPERS_ENABLED } from '@/lib/keepers/model';
 import { PICKEM_LAUNCH } from '@/lib/pickem/settings';
 import Arrow from '@/components/arrow';
+import LinkDeferringCompareTeams from '@/components/compare/link-deferring-compare-teams';
 import MobileNav, { type MobileSheet } from '@/components/navigation/mobile-nav';
 import { clubName } from '@/lib/team-identity';
 import { isPrivateRoute } from '@/lib/navigation';
@@ -54,7 +54,24 @@ const Header: React.FC<NavData> = ({ listedAwards, seasonArchive, franchises, al
     const pathname = usePathname();
     const owner = useOwnerNavigation();
     const [open, setOpen] = useState<Menu | null>(null);
+    const [rendered, setRendered] = useState<Menu | null>(null);
     const headerRef = useRef<HTMLElement>(null);
+    const shown = open ?? rendered;
+    const closing = open === null && rendered !== null;
+
+    useEffect(() => {
+        if (open) {
+            setRendered(open);
+            return;
+        }
+        if (!rendered) return;
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            setRendered(null);
+            return;
+        }
+        const timer = window.setTimeout(() => setRendered(null), 160);
+        return () => window.clearTimeout(timer);
+    }, [open, rendered]);
 
     const active: Record<Menu, boolean> = {
         players: pathname.startsWith('/stats') || pathname.startsWith('/player') || pathname.startsWith('/compare/players'),
@@ -103,7 +120,7 @@ const Header: React.FC<NavData> = ({ listedAwards, seasonArchive, franchises, al
     }, [open]);
 
     const close = () => setOpen(null);
-    const sideLink = (href: string, label: React.ReactNode) => <Link href={href} onClick={close}>{label} <Arrow /></Link>;
+    const sideLink = (href: string, label: React.ReactNode) => <LinkDeferringCompareTeams href={href} onClick={close}>{label} <Arrow /></LinkDeferringCompareTeams>;
 
     const playerLinks = <>
         {sideLink('/stats/all-time/all', 'All-time leaderboard')}
@@ -265,21 +282,16 @@ const Header: React.FC<NavData> = ({ listedAwards, seasonArchive, franchises, al
                 <div className={`shrink-0 self-center border-l border-line pl-3 ${isPrivateRoute(pathname) ? 'ml-auto block lg:ml-0' : 'hidden lg:block'}`}>{ownerLink}</div>
             </nav>
 
-            <AnimatePresence>
-                {open && (
-                    <motion.div
-                        key={open}
-                        id={`nav-${open}`}
-                        initial={{ opacity: 0, y: -6 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: -6 }}
-                        transition={{ duration: 0.16 }}
-                        className={styles.mega}
-                    >
-                        <div className={`mx-auto max-w-page 3xl:max-w-page-3xl 4xl:max-w-page-4xl px-4 md:px-8 ${styles.megaInner}`}>{panels[open]}</div>
-                    </motion.div>
-                )}
-            </AnimatePresence>
+            {shown && (
+                <div
+                    key={shown}
+                    id={`nav-${shown}`}
+                    data-closing={closing || undefined}
+                    className={styles.mega}
+                >
+                    <div className={`mx-auto max-w-page 3xl:max-w-page-3xl 4xl:max-w-page-4xl px-4 md:px-8 ${styles.megaInner}`}>{panels[shown]}</div>
+                </div>
+            )}
 
             <MobileNav sheets={mobileSheets} />
             {pathname !== '/' && <DraftAnnouncement />}

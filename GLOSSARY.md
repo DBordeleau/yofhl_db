@@ -68,7 +68,7 @@ The live season's last capture from Fantrax, which the site reads instead of ask
 _Avoid_: snapshot (alone: Coach's Corner has player and team snapshots), cache
 
 **Fantrax refresh**:
-The evening capture of the live season from Fantrax into the saved snapshot. It publishes only when the capture differs from the saved snapshot, and stops once the live season is a frozen season. Each evening run also settles Pick'em, which stops on its own once the season's Pick'em is complete.
+The capture of the live season from Fantrax into the saved snapshot, four times each evening and once overnight after the late games. It publishes only when the capture differs from the saved snapshot or is the first since a week ended, and stops once the live season is a frozen season. Each scheduled run also settles Pick'em, which stops on its own once the season's Pick'em is complete.
 _Avoid_: sync (that is the season sync), import
 
 **Week**:

@@ -94,7 +94,7 @@ Test file patterns: `*.test.ts` `*.test.mjs`
 - Module: the live season's production source.
 - Interface: the same six operations as exported by `lib/fantrax/live-season.ts`, over the disposable league and a fake Fantrax fetch.
 - Path: `lib/fantrax/`
-- Covers: what only the production source does, which the in-memory source replaces: the saved snapshot's stored rows, the guard against an older overlapping Fantrax refresh, the caches, one saved snapshot lookup per read, the saved snapshot going stale after a day, and the website reads a stale season uses.
+- Covers: what only the production source does, which the in-memory source replaces: the saved snapshot's stored rows, the guard against an older overlapping Fantrax refresh, the caches, one saved snapshot lookup per read, the saved snapshot going stale after a day, a finished week's scores being fetched after its end, and the website reads a stale season uses.
 - Misses: how the live season is put together, which the Live season entry covers.
 - Seam builder: `lib/fantrax/testing/fake-fantrax.ts` with the disposable league.
 
@@ -112,7 +112,7 @@ Test file patterns: `*.test.ts` `*.test.mjs`
 - Module: the Fantrax refresh's schedule.
 - Interface: `scheduledRefreshTime`, called with a UTC slot and a date.
 - Path: `lib/fantrax/`
-- Covers: which UTC cron slot is the evening refresh in summer, in winter and on both clock-change days, since every scheduled slot sent through the cron route runs a whole Fantrax refresh.
+- Covers: which UTC cron slots are the evening and overnight refreshes in summer, in winter and on both clock-change days, and that none can arrive before its time, since every scheduled slot sent through the cron route runs a whole Fantrax refresh.
 - Misses: whether the cron route skips the other slots.
 - Seam builder: none. Each test states its inputs inline.
 
@@ -584,6 +584,15 @@ Test file patterns: `*.test.ts` `*.test.mjs`
 - Misses: the database read behind the Compare teams page.
 - Seam builder: none. Each test states its inputs inline.
 
+## Compact rivalry history
+
+- Module: the rivalries' compact history, which the Compare teams page sends to the browser.
+- Interface: `compactHistory`, called with the full rivalry history, and `pairHistory`, called with its result and two franchises. Tests compare `pairSummary` and `directAssets` over the pair's history with the same calls over the full history.
+- Path: `lib/rivalries/`
+- Covers: that every pair of franchises keeps its games, season identity names, shared seasons and trades through the compact form.
+- Misses: the Compare teams page's components, its cache and its size, which `npm run test:routes:production` checks against a production build for the cache only.
+- Seam builder: none. Tests use the checked-in regular-season history and state playoff games and trades inline.
+
 ## Player comparison
 
 - Module: player comparison.
@@ -672,4 +681,22 @@ Test file patterns: `*.test.ts` `*.test.mjs`
 - Path: `scripts/git/`
 - Covers: which branch names a push is refused for.
 - Misses: git's own hook wiring.
+- Seam builder: none. Each test states its inputs inline.
+
+## No loading boundary above notFound
+
+- Module: the rule that no `loading.tsx` sits at or above a route whose page calls `notFound()`.
+- Interface: a scan of every `page.*` and `loading.*` file under `app/`.
+- Path: `scripts/`
+- Covers: that no future loading boundary wraps a `notFound()` caller in a Suspense boundary that commits HTTP 200 before `notFound()` runs, a rule about the route tree that unit tests cannot observe.
+- Misses: runtime status codes and ISR caching, which `npm run test:routes:production` checks against a production build.
+- Seam builder: none. The test scans `app/` directly.
+
+## Not-found rewrites
+
+- Module: the `afterFiles` rewrites in `next.config.ts` that send an unknown or malformed Player ID, franchise ID, season year, award or episode slug to the 404 page.
+- Interface: the config's `rewrites()`, each compiled with Next's `buildCustomRoute` and then with a copy of Vercel's `afterFiles` transform.
+- Path: `scripts/`
+- Covers: which paths the rewrites send to the 404 page on Vercel, where an in-app navigation reaches them with an RSC suffix that `next start` never adds, so `npm run test:routes:production` can't see it.
+- Misses: Vercel's real router and what the pages return, which `npm run test:routes:production` checks against a production build.
 - Seam builder: none. Each test states its inputs inline.

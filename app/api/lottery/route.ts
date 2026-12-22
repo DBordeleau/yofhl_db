@@ -10,12 +10,6 @@ export async function GET(request: NextRequest) {
         return NextResponse.json({ error: 'Invalid lottery.' }, { status: 400, headers });
     try {
         const data = await getPublicLottery(id);
-        if (request.nextUrl.searchParams.has('summary')) {
-            const event = data.lottery;
-            return NextResponse.json({ serverNow: data.serverNow, lottery: event ? {
-                id: event.id, startsAt: event.startsAt, endsAt: event.endsAt, phase: event.phase,
-            } : null }, { headers });
-        }
         return NextResponse.json(data, { headers });
     } catch (error) {
         console.error('Lottery read failed', error);

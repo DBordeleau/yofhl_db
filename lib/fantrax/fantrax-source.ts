@@ -1,12 +1,12 @@
 // The production live season source: Fantrax over HTTP, the saved snapshot (league.fantrax_snapshots), manual
 // final weeks and Next's caches. The live season's Fantrax league comes from league.fantrax_teams: its latest
-// season year. Evening jobs refresh the caches; their 24-hour expiry remains a fallback if a job is missed.
+// season year. Scheduled jobs refresh the caches; their 24-hour expiry remains a fallback if a job is missed.
 import { sql } from 'drizzle-orm';
 import { revalidateTag, unstable_cache } from 'next/cache';
 import { cache } from 'react';
 import { cached, rows } from '@/lib/data/db';
 import { getArchivedPlayerIds, getFranchiseCards } from '@/lib/data/league';
-import { DAY, FANTRAX_CURRENT_TAG, FANTRAX_TAG, finalWeeksTag, isFrozenSeason, scoresAreArchived } from './cache-policy';
+import { DAY, FANTRAX_CURRENT_TAG, FANTRAX_TAG, fetchedAfterEnd, finalWeeksTag, isFrozenSeason, scoresAreArchived } from './cache-policy';
 import { createFantraxClient, readCore, toWeekScores, type SavedLiveSeason, type FantraxLeague, type MatchupScores } from './fantrax-client';
 import {
     liveFantraxLeagueId, liveFantraxSeasonYear, sameCapture, type FantraxTeamRow, type LiveSeasonSource, type SavedSchedule, type SourceCore, type SourceWeek,
@@ -95,15 +95,18 @@ const getDailyFantrax = (leagueId: string): Promise<FantraxLeague> => unstable_c
     { revalidate: DAY, tags: [FANTRAX_TAG, FANTRAX_CURRENT_TAG] })();
 const getPlayerDirectory = unstable_cache(() => fantraxClient.playerDirectory(), ['fantrax-player-directory', 'NHL'], { revalidate: 7 * DAY, tags: [FANTRAX_TAG] });
 
-// A new standings snapshot must never label scores from an older snapshot as Final.
-const getDailyScores = (leagueId: string, week: number, snapshotFetchedAt: string) => unstable_cache(() => fantraxClient.weekScores(leagueId, week),
-    ['fantrax-matchup-scores-v2', leagueId, String(week), snapshotFetchedAt], { revalidate: DAY, tags: [FANTRAX_TAG] })();
+// A new standings snapshot must never label scores from an older snapshot as Final, and neither must the week's end:
+// an ended week has its own entry, so it is never answered with scores cached before the end.
+const getDailyScores = (leagueId: string, week: number, snapshotFetchedAt: string, ended: boolean) => unstable_cache(() => fantraxClient.weekScores(leagueId, week),
+    ['fantrax-matchup-scores-v2', leagueId, String(week), snapshotFetchedAt, ...(ended ? ['ended'] : [])], { revalidate: DAY, tags: [FANTRAX_TAG] })();
 const getArchivedScores = (leagueId: string, week: number) => unstable_cache(() => fantraxClient.weekScores(leagueId, week),
     ['fantrax-final-scores', leagueId, String(week)], { revalidate: false, tags: [FANTRAX_TAG] })();
 async function getCachedWeekScores({ leagueId, saved }: CoreRead, week: SourceWeek, snapshotFetchedAt: string): Promise<MatchupScores> {
-    if (saved?.scores[week.number]) return saved.scores[week.number];
+    const ended = Date.now() > Date.parse(week.endDate);
+    const scores = saved?.scores[week.number];
+    if (scores && (!ended || fetchedAfterEnd(scores, week))) return scores;
     // Fetch once more after the correction window before retaining a final result.
-    return scoresAreArchived(week.endDate) ? getArchivedScores(leagueId, week.number) : getDailyScores(leagueId, week.number, snapshotFetchedAt);
+    return scoresAreArchived(week.endDate) ? getArchivedScores(leagueId, week.number) : getDailyScores(leagueId, week.number, snapshotFetchedAt, ended);
 }
 
 // Resolve outside the daily caches: nested unstable_cache calls bypass the inner cache.
@@ -149,7 +152,7 @@ async function captureAndSave(leagueId: string): Promise<{ data: SavedLiveSeason
     const data = await fantraxClient.capture(leagueId, { scoringSeason: getScoringSeason });
     // The stored row itself, not the cached copy, so the comparison is with what a save would replace.
     const stored = await readStoredSnapshot(leagueId);
-    if (stored && sameCapture(stored, data)) return { data, changed: false };
+    if (stored && sameCapture(stored, data, readCore(data.source, {}).weeks)) return { data, changed: false };
     await rows(saveSnapshotQuery(leagueId, data));
     revalidateTag(FANTRAX_CURRENT_TAG);
     return { data, changed: true };

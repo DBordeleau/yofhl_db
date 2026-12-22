@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { draftOrder, easternInput, easternToIso, finalRevealAt, FINALE_MS, INTRO_MS, lotteryPickCount, NAV_WINDOW_MS, navVisible, pickWinner, publicLottery, REVEAL_MS, validateEntries, type LotteryEntry, type LotteryRecord } from './model';
+import { draftOrder, easternInput, easternToIso, finalRevealAt, FINALE_MS, INTRO_MS, lotteryPickCount, pickWinner, publicLottery, REVEAL_MS, validateEntries, type LotteryEntry, type LotteryRecord } from './model';
 
 const entries: LotteryEntry[] = [40, 30, 20, 10, null, null].map((odds, index) => ({ id: index + 1, name: `Team ${index + 1}`, abbreviation: `T${index + 1}`, logo: null, odds }));
 const start = Date.parse('2026-10-10T23:00:00Z');
@@ -49,13 +49,6 @@ test('validation rejects duplicate/missing teams, invalid odds, and invalid tota
     assert.throws(() => validateEntries(entries.map((entry, index) => ({ ...entry, odds: index ? null : 100 })), entries));
     const decimals = entries.map((entry, index) => ({ ...entry, odds: [33.33, 33.33, 33.34, null, null, null][index] }));
     assert.deepEqual(validateEntries(decimals, entries), decimals);
-});
-
-test('the navigation appears exactly 24 hours before start', () => {
-    assert.equal(navVisible(record, start - NAV_WINDOW_MS - 1), false);
-    assert.equal(navVisible(record, start - NAV_WINDOW_MS), true);
-    assert.equal(navVisible(record, start), true);
-    assert.equal(navVisible(record, start + NAV_WINDOW_MS), true);
 });
 
 test('public start times use browser-safe ISO format for database timestamps', () => {

@@ -4,13 +4,13 @@
 
 html {
   --page-width: clamp(1200px, 92vw, 2240px);
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 body {
   background-color: #F4F8FB;
   color: #12182E;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 /* Remove arrows for number inputs on Webkit browsers (Chrome, Safari, Edge) */

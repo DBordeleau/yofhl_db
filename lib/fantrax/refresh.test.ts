@@ -248,6 +248,65 @@ test('a capture that matches the saved snapshot apart from its capture times sav
     assert.equal(published.scores[1].matchups[0].home.gamesPlayed, 2);
 });
 
+test('a finished week shows only scores fetched after it ended, from the saved snapshot once a refresh has run since', async t => {
+    let settled = false, network = 0;
+    const league = await disposableLeague(t, { app: true, nextCache: true, seed: SEED, fetch: fantrax(() => settled, () => network++) });
+    // Captures are timed by this clock too. Week 1 ends at 22:59:59 UTC on October 19.
+    t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-10-19T22:00:00Z') });
+    t.mock.method(console, 'warn', () => {});
+    const { getWeekScores, refreshLiveSeason } = await import('./live-season');
+    const refresh = async () => (await league.runAsRoute('/api/cron/fantrax', refreshLiveSeason)).result.changed;
+    /** week 1's first score, and the Fantrax requests reading it makes */
+    const read = async () => {
+        const before = network;
+        const score = (await getWeekScores(1))?.matchups[0].away.score;
+        return { score, requests: network - before };
+    };
+
+    await refresh();
+    await read();
+    assert.deepEqual(await read(), { score: 10, requests: 0 }, 'the saved snapshot serves the week in play');
+
+    // The week's last game finishes after the last capture before its end.
+    settled = true;
+    t.mock.timers.setTime(Date.parse('2026-10-19T23:30:00Z'));
+    assert.deepEqual(await read(), { score: 20, requests: 1 });
+    assert.deepEqual(await read(), { score: 20, requests: 0 }, 'then cached');
+
+    assert.equal(await refresh(), true);
+    assert.deepEqual(await read(), { score: 20, requests: 0 });
+});
+
+test('the first capture after a week ends publishes even with the same scores, and the next one does not', async t => {
+    let network = 0;
+    const league = await disposableLeague(t, { app: true, nextCache: true, seed: SEED, fetch: fantrax(() => true, () => network++) });
+    t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-10-19T22:00:00Z') });
+    t.mock.method(console, 'warn', () => {});
+    const { getWeekScores, refreshLiveSeason } = await import('./live-season');
+    const refresh = async () => (await league.runAsRoute('/api/cron/fantrax', refreshLiveSeason)).result.changed;
+    await refresh();
+    await getWeekScores(1);
+    t.mock.timers.setTime(Date.parse('2026-10-19T23:30:00Z'));
+    assert.equal(await refresh(), true);
+    const requests = network;
+    assert.equal((await getWeekScores(1))?.matchups[0].away.score, 20);
+    assert.equal(network, requests, 'the saved snapshot serves the finished week');
+    t.mock.timers.setTime(Date.parse('2026-10-20T00:30:00Z'));
+    assert.equal(await refresh(), false);
+});
+
+test('scores cached during a week are not shown once it has ended, with no saved snapshot', async t => {
+    let settled = false;
+    await disposableLeague(t, { app: true, nextCache: true, seed: SEED, fetch: fantrax(() => settled) });
+    t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-10-19T22:00:00Z') });
+    t.mock.method(console, 'warn', () => {});
+    const { getWeekScores } = await import('./live-season');
+    assert.equal((await getWeekScores(1))?.matchups[0].away.score, 10);
+    settled = true;
+    t.mock.timers.setTime(Date.parse('2026-10-19T23:30:00Z'));
+    assert.equal((await getWeekScores(1))?.matchups[0].away.score, 20);
+});
+
 // The Final (week 4) ended on November 4, so its correction window closed on the 11th: from then on 2027 is a frozen season.
 const FROZEN = Date.parse('2026-11-20T02:00:00Z');
 

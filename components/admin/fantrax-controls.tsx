@@ -15,7 +15,7 @@ export default function FantraxControls({ season }: { season: Season | null }) {
 
     return <section aria-labelledby="fantrax-heading" aria-busy={pending} className="mb-6 rounded-3xl border border-line bg-white p-5 shadow-card">
         <h2 id="fantrax-heading" className="font-wide text-xl font-extrabold">Fantrax</h2>
-        <p className="mt-2 text-sm text-ink-soft">Current-season data refreshes daily at 8, 9, 10 and 11:30 p.m. Eastern. Scheduled jobs may arrive up to an hour late.</p>
+        <p className="mt-2 text-sm text-ink-soft">Current-season data refreshes daily at 8, 9, 10 and 11 p.m. Eastern, then overnight at 4 a.m. (5 a.m. in summer). Scheduled jobs may arrive up to an hour late.</p>
         <p className="mt-1 text-sm text-ink-soft">{season ? `Last snapshot: ${easternTime(season.fetchedAt)}.` : 'The league snapshot is temporarily unavailable.'}</p>
         <button type="button" className={`${button} mt-4`} disabled={pending} onClick={() => run(refreshFantrax)}>Refresh Fantrax</button>
         {season && week && <div className="mt-5 border-t border-line pt-4">

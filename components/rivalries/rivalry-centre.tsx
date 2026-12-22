@@ -2,29 +2,26 @@
 
 import { playerHref } from '@/lib/player-url';
 
-import { Fragment, useEffect, useState, type CSSProperties } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import CompareTabs from '@/components/compare/compare-tabs';
 import ExploreNext from '@/components/explore-next';
 import ShareButton from '@/components/share/share-button';
-import { teamComparisonHref, teamComparisonState } from '@/lib/compare/state';
+import { teamComparisonHref, teamComparisonParams, teamComparisonState } from '@/lib/compare/state';
 import { teamComparisonShareCard } from '@/lib/share/model';
 import { FiArrowRight, FiChevronDown, FiRepeat } from 'react-icons/fi';
 import TeamBadge from '@/components/team-badge';
 import { useTeamBranding } from '@/components/team-branding/branding-provider';
 import { JagrCupIcon } from '@/components/trophy-icons';
-import type { FranchiseCard } from '@/lib/data/league';
 import { formatFpts, seasonLabel, teamSeasonHref, winPercentage } from '@/lib/league';
 import { fallbackColours, suggestedPalettes } from '@/lib/team-branding';
-import { directAssets, gameScore, pairSummary, roundLabel, type RivalryGame, type RivalrySeason, type RivalryTrade } from '@/lib/rivalries/model';
+import { pairHistory, type CompactHistory, type RivalryTeam } from '@/lib/rivalries/compact';
+import { directAssets, gameScore, pairSummary, roundLabel, type RivalryGame } from '@/lib/rivalries/model';
 import styles from './rivalry-centre.module.css';
 
 interface Props {
-    teams: FranchiseCard[];
-    games: RivalryGame[];
-    seasons: RivalrySeason[];
-    trades: RivalryTrade[];
+    history: CompactHistory;
     availableYears: number[];
 }
 
@@ -36,11 +33,19 @@ const rgb = (hex: string) => [1, 3, 5].map(offset => parseInt(hex.slice(offset, 
 // Two primaries this close would make the margin chart unreadable, so team two falls back to its secondary.
 const similar = (x: string, y: string) => { const [a, b] = [rgb(x), rgb(y)]; return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < 110; };
 
-// Eases the scoreboard numbers up from zero whenever the matchup changes.
-function useCountUp(key: string) {
+// The cached HTML can't know which pair or stage an address names, so it holds the default ones, and the browser's first render has to match it.
+const NO_PARAMS = new URLSearchParams();
+const neverChanges = () => () => {};
+/** False in the cached HTML and the render that hydrates it, then true. It is true from the start when a visitor arrives from another page on the site. */
+const useAddressReady = () => useSyncExternalStore(neverChanges, () => true, () => false);
+// Runs while the HTML is parsed, before the default pair can be painted. The stylesheet turns the marked page into a placeholder.
+const markPending = `if(/[?&](${teamComparisonParams.join('|')})=/.test(location.search))document.currentScript.parentElement.dataset.pending=''`;
+
+// Eases the scoreboard numbers up from zero whenever the matchup changes, once the matchup is the one the address names.
+function useCountUp(key: string, ready: boolean) {
     const [progress, setProgress] = useState(1);
     useEffect(() => {
-        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        if (!ready || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
         let frame = 0;
         const start = performance.now();
         const step = (now: number) => {
@@ -51,13 +56,16 @@ function useCountUp(key: string) {
         setProgress(0);
         frame = requestAnimationFrame(step);
         return () => cancelAnimationFrame(frame);
-    }, [key]);
+    }, [key, ready]);
     return 1 - (1 - progress) ** 3;
 }
 
-export default function RivalryCentre({ teams, games, seasons, trades, availableYears }: Props) {
+export default function RivalryCentre({ history, availableYears }: Props) {
+    const { teams } = history;
+    const page = useRef<HTMLElement>(null);
+    const ready = useAddressReady();
     const params = useSearchParams();
-    const selection = teamComparisonState(params, teams.map(team => team.ID));
+    const selection = teamComparisonState(ready ? params : NO_PARAMS, teams.map(team => team.ID));
     const stage = selection.stage;
     const [allTrades, setAllTrades] = useState(false);
     const [allGames, setAllGames] = useState(false);
@@ -66,23 +74,28 @@ export default function RivalryCentre({ teams, games, seasons, trades, available
     const palettes = useTeamBranding();
     const a = teams.find(team => team.ID === selection.a)!;
     const b = teams.find(team => team.ID === selection.b)!;
-    const summary = pairSummary(games.filter(game => game.stage === stage), a.ID, b.ID);
-    const exchanges = trades.filter(trade => directAssets(trade, a.ID, b.ID).length);
-    const sharedSeasons = seasons.filter(season => season.team === a.ID)
-        .flatMap(left => { const right = seasons.find(season => season.team === b.ID && season.year === left.year); return right ? [{ left, right }] : []; });
+    // The count-up and the spotlight re-render the page many times, so the pair's history is worked out only when the pair or stage changes.
+    const { games, trades: exchanges, seasons: sharedSeasons } = useMemo(() => pairHistory(history, a.ID, b.ID), [history, a.ID, b.ID]);
+    const summary = useMemo(() => pairSummary(games.filter(game => game.stage === stage), a.ID, b.ID), [games, stage, a.ID, b.ID]);
+    const shareCard = useMemo(() => teamComparisonShareCard(a, b, games, stage), [a, b, games, stage]);
     const sortedTeams = [...teams].sort((x, y) => Number(x.defunct) - Number(y.defunct) || x.Team.localeCompare(y.Team));
     const matchupKey = `${a.ID}-${b.ID}-${stage}`;
-    const ease = useCountUp(matchupKey);
+    const ease = useCountUp(matchupKey, ready);
     const href = teamComparisonHref(a.ID, b.ID, stage);
-    const recentSeason = sharedSeasons.map(row => row.left.year).filter(year => availableYears.includes(year)).sort((x, y) => y - x)[0];
+    const recentSeason = sharedSeasons.map(season => season.year).filter(year => availableYears.includes(year)).sort((x, y) => y - x)[0];
     useEffect(() => {
         setAllTrades(false); setAllGames(false); setSpotlight(null);
     }, [matchupKey]);
+    // Reveals the page in the same paint that first draws the pair the address names.
+    useLayoutEffect(() => {
+        if (ready) page.current?.removeAttribute('data-pending');
+    }, [ready]);
+    // Until then `href` is the default pair's, and writing it would lose the pair the address names.
     useEffect(() => {
-        if (`${window.location.pathname}${window.location.search}` !== href) window.history.replaceState(null, '', href);
-    }, [href]);
+        if (ready && `${window.location.pathname}${window.location.search}` !== href) window.history.replaceState(null, '', href);
+    }, [href, ready]);
 
-    const colours = (team: FranchiseCard) => palettes[team.ID] ?? suggestedPalettes[team.ID] ?? fallbackColours;
+    const colours = (team: RivalryTeam) => palettes[team.ID] ?? suggestedPalettes[team.ID] ?? fallbackColours;
     const [coloursA, coloursB] = [colours(a), colours(b)];
     const chartA = coloursA.primary;
     const chartB = similar(coloursA.primary, coloursB.primary) ? coloursB.secondary : coloursB.primary;
@@ -108,7 +121,7 @@ export default function RivalryCentre({ teams, games, seasons, trades, available
         if (next !== href) window.history.pushState(null, '', next);
     }
 
-    function selector(label: string, team: FranchiseCard, other: FranchiseCard, onPick: (id: number) => void, align: 'start' | 'end') {
+    function selector(label: string, team: RivalryTeam, other: RivalryTeam, onPick: (id: number) => void, align: 'start' | 'end') {
         return <label className={styles.plate} data-align={align}>
             <TeamBadge logo={team.LogoUrl} abbreviation={team.Abbreviation} teamName={team.Team} size={56} ring="none" />
             <span className={styles.plateText}>
@@ -123,7 +136,7 @@ export default function RivalryCentre({ teams, games, seasons, trades, available
         </label>;
     }
 
-    function teamSide(team: FranchiseCard, side: 'a' | 'b') {
+    function teamSide(team: RivalryTeam, side: 'a' | 'b') {
         return <div className={styles.side} data-side={side}>
             <Link href={`/teams/${team.ID}`} className={styles.teamIdentity}>
                 <TeamBadge logo={team.LogoUrl} abbreviation={team.Abbreviation} teamName={team.Team} size={124} sizeClass={styles.heroBadge} ring="none" priority />
@@ -135,7 +148,7 @@ export default function RivalryCentre({ teams, games, seasons, trades, available
     }
 
     // One Jagr Cup per title, each labelled with its season.
-    function cupStack(team: FranchiseCard, className: string, sizes: string) {
+    function cupStack(team: RivalryTeam, className: string, sizes: string) {
         return [...team.championships].sort((x, y) => x - y).map(year => <JagrCupIcon key={year} title={`${seasonLabel(year)} Jagr Cup`} className={className} sizes={sizes} />);
     }
 
@@ -153,14 +166,15 @@ export default function RivalryCentre({ teams, games, seasons, trades, available
         </tr>;
     }
 
-    const winRate = (team: FranchiseCard) => winPercentage({ wins: team.Wins, losses: team.Losses, ties: team.Ties });
+    const winRate = (team: RivalryTeam) => winPercentage({ wins: team.Wins, losses: team.Losses, ties: team.Ties });
 
-    return <main className={styles.page} style={theme}>
+    return <main ref={page} className={styles.page} style={theme} suppressHydrationWarning>
+        {!ready && <script dangerouslySetInnerHTML={{ __html: markPending }} />}
         <CompareTabs active="teams" />
         <header className={styles.heading}>
             <h1>Rivalries<span>.</span></h1>
         </header>
-        <div className="mb-5"><ShareButton card={teamComparisonShareCard(a, b, games, stage)} /></div>
+        <div className="mb-5"><ShareButton card={shareCard} /></div>
 
         <div className={styles.selectors}>
             {selector('Team one', a, b, id => selectPair(id, b.ID), 'start')}
@@ -308,10 +322,10 @@ export default function RivalryCentre({ teams, games, seasons, trades, available
                 <div className={styles.cardHeading}><h2 id="season-points">Points by season</h2><span className={styles.caption}>Regular season</span></div>
                 {sharedSeasons.length === 0 ? <p className={styles.empty}>No shared seasons.</p> : <>
                     <div className={styles.seasonHead}><span>{a.Abbreviation}</span><span>{b.Abbreviation}</span></div>
-                    <ol className={styles.seasonRows}>{sharedSeasons.map(({ left, right }) => <li key={left.year}>
-                        <span className={styles.seasonValue} data-leader={left.points > right.points}>{formatFpts(left.points)}</span>
-                        <Link href={`/season/${left.year}`}>{seasonLabel(left.year)}</Link>
-                        <span className={styles.seasonValue} data-leader={right.points > left.points}>{formatFpts(right.points)}</span>
+                    <ol className={styles.seasonRows}>{sharedSeasons.map(({ year, pointsA, pointsB }) => <li key={year}>
+                        <span className={styles.seasonValue} data-leader={pointsA > pointsB}>{formatFpts(pointsA)}</span>
+                        <Link href={`/season/${year}`}>{seasonLabel(year)}</Link>
+                        <span className={styles.seasonValue} data-leader={pointsB > pointsA}>{formatFpts(pointsB)}</span>
                     </li>)}</ol>
                 </>}
             </section>
@@ -320,14 +334,14 @@ export default function RivalryCentre({ teams, games, seasons, trades, available
         <section className={styles.card} aria-labelledby="trading-history">
             <div className={styles.cardHeading}><div className={styles.titleGroup}><h2 id="trading-history">Trading history</h2><span>{exchanges.length} trade{exchanges.length === 1 ? '' : 's'}</span></div></div>
             {exchanges.length === 0 ? <p className={styles.empty}>No direct trades between these franchises in the archive.</p> : <>
-                <div className={styles.tradeList}>{(allTrades ? exchanges : exchanges.slice(0, 3)).map(trade => {
+                <div className={styles.tradeList}>{(allTrades ? exchanges : exchanges.slice(0, 3)).map((trade, position) => {
                     const assets = directAssets(trade, a.ID, b.ID);
                     const multiTeam = new Set(trade.assets.flatMap(asset => [asset.from, asset.to]).filter(id => id !== null)).size > 2;
-                    return <article key={trade.id} className={styles.trade}>
+                    return <article key={position} className={styles.trade}>
                         <div className={styles.tradeDate}><time dateTime={trade.date}>{shortDate(trade.date)}</time>{multiTeam && <span>Direct exchanges from a multi-team trade</span>}</div>
                         <div className={styles.tradeSides}>{[a, b].map(team => <div key={team.ID}>
                             <h3><TeamBadge logo={team.LogoUrl} abbreviation={team.Abbreviation} teamName={team.Team} size={20} ring="none" />{team.Abbreviation} received</h3>
-                            <ul>{assets.filter(asset => asset.to === team.ID).map(asset => <li key={asset.id}>{asset.playerId ? <Link href={playerHref(asset.playerId)}>{asset.label}</Link> : asset.label}</li>)}</ul>
+                            <ul>{assets.filter(asset => asset.to === team.ID).map((asset, position) => <li key={position}>{asset.playerId ? <Link href={playerHref(asset.playerId)}>{asset.label}</Link> : asset.label}</li>)}</ul>
                             {!assets.some(asset => asset.to === team.ID) && <p className={styles.caption}>No assets received directly.</p>}
                         </div>)}</div>
                     </article>;

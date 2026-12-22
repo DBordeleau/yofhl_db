@@ -20,12 +20,12 @@ test('cron rejects missing or incorrect credentials and skips off-season UTC slo
     await disposableLeague(t, { app: true, nextCache: true, fetch: async () => { calls++; throw Error('No upstream request expected'); } });
     const { GET } = await import('@/app/api/cron/fantrax/route');
     withSecret(t, undefined);
-    assert.equal((await GET(request('04:30', 'undefined'))).status, 401);
+    assert.equal((await GET(request('04:00', 'undefined'))).status, 401);
     process.env.CRON_SECRET = 'test-secret';
-    assert.equal((await GET(request('04:30'))).status, 401);
-    assert.equal((await GET(request('04:30', 'wrong-secret'))).status, 401);
-    t.mock.method(Date, 'now', () => Date.parse('2026-10-19T04:30:00Z'));
-    const response = await GET(request('04:30', 'test-secret'));
+    assert.equal((await GET(request('04:00'))).status, 401);
+    assert.equal((await GET(request('04:00', 'wrong-secret'))).status, 401);
+    t.mock.method(Date, 'now', () => Date.parse('2026-10-19T04:00:00Z'));
+    const response = await GET(request('04:00', 'test-secret'));
     assert.equal(response.status, 200);
     assert.deepEqual(await response.json(), { skipped: true });
     assert.equal(calls, 0);
@@ -41,7 +41,7 @@ test('cron reports whether each refresh published, found no change or skipped a 
     withSecret(t, 'test-secret');
     let now = 0;
     t.mock.method(Date, 'now', () => now);
-    /** the route's response at `time`, from the UTC slot that is 11:30 p.m. Eastern then */
+    /** the route's response at `time`, from the UTC slot that is 11 p.m. Eastern then */
     const run = async (time: string, slot: string) => {
         now = Date.parse(time);
         const { result } = await league.runAsRoute('/api/cron/fantrax', () => GET(request(slot, 'test-secret')));
@@ -52,28 +52,28 @@ test('cron reports whether each refresh published, found no change or skipped a 
         return { ...body, fetchedAt: 'captured' };
     };
 
-    const published = await run('2026-10-19T03:30:00Z', '03:30');
+    const published = await run('2026-10-19T03:00:00Z', '03:00');
     assert.equal(published.status, 200);
-    assert.deepEqual(capturedAt(published.body), { scheduled: '23:30', refresh: 'published', fetchedAt: 'captured' });
-    const unchanged = await run('2026-10-19T03:30:00Z', '03:30');
-    assert.deepEqual(capturedAt(unchanged.body), { scheduled: '23:30', refresh: 'unchanged', fetchedAt: 'captured' });
+    assert.deepEqual(capturedAt(published.body), { scheduled: '23:00', refresh: 'published', fetchedAt: 'captured' });
+    const unchanged = await run('2026-10-19T03:00:00Z', '03:00');
+    assert.deepEqual(capturedAt(unchanged.body), { scheduled: '23:00', refresh: 'unchanged', fetchedAt: 'captured' });
     assert.equal(settles.mock.callCount(), 2, "Pick'em settles after a published and an unchanged refresh");
 
     settles.mock.mockImplementationOnce(async () => { throw Error('settle failed'); });
     t.mock.method(console, 'error', () => {});
     settled = true;
-    const settleFailed = await run('2026-10-19T03:30:00Z', '03:30');
+    const settleFailed = await run('2026-10-19T03:00:00Z', '03:00');
     assert.equal(settleFailed.status, 500);
-    assert.deepEqual(capturedAt(settleFailed.body), { scheduled: '23:30', refresh: 'published', fetchedAt: 'captured', error: "Pick'em settle failed" });
+    assert.deepEqual(capturedAt(settleFailed.body), { scheduled: '23:00', refresh: 'published', fetchedAt: 'captured', error: "Pick'em settle failed" });
 
     // The Final ended on November 4, so its correction window has closed: 2027 is a frozen season.
-    const frozen = await run('2026-11-20T04:30:00Z', '04:30');
+    const frozen = await run('2026-11-20T04:00:00Z', '04:00');
     assert.equal(frozen.status, 200);
-    assert.deepEqual(frozen.body, { scheduled: '23:30', refresh: 'frozen' });
+    assert.deepEqual(frozen.body, { scheduled: '23:00', refresh: 'frozen' });
     assert.equal(settles.mock.callCount(), 4, "Pick'em settles after a refresh skipped for a frozen season too");
 
     settles.mock.mockImplementationOnce(async () => { throw Error('settle failed'); });
-    const frozenSettleFailed = await run('2026-11-20T04:30:00Z', '04:30');
+    const frozenSettleFailed = await run('2026-11-20T04:00:00Z', '04:00');
     assert.equal(frozenSettleFailed.status, 500);
-    assert.deepEqual(frozenSettleFailed.body, { scheduled: '23:30', refresh: 'frozen', error: "Pick'em settle failed" });
+    assert.deepEqual(frozenSettleFailed.body, { scheduled: '23:00', refresh: 'frozen', error: "Pick'em settle failed" });
 });

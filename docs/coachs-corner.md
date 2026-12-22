@@ -102,6 +102,8 @@ To get a shorter broadcast reading, such as "two-thirty" for 230 or "three-eleve
 
 Aliases work too: `shout`, `whisper`, `aside`, `dry`, `sarcastic`, `stern`, `soft`.
 
+A delivery in the line's parentheses, `DON (thumbs, warm):`, colours every word of the line that sits outside a span, continuation lines included. Put a delivery there only when the whole line is spoken that way. When Don starts warm and then points, argues or reads facts, leave the delivery out of the parentheses and wrap just the warm words: `DON (thumbs): {warm: DuPont.} [beat] Calgary boy. Defenceman.` Warm is the delivery this goes wrong with most, because a fond opener tempts a line-wide `warm` and the rest of the speech then stays gold.
+
 ### Stage directions
 
 A line starting with `[` holds cues for the moment between lines: `[don: stare, ron: down, 1.15s] Ron looks down.` sets both poses and holds the silence for 1.15 seconds. Text after the brackets is a note for the writer; it is not shown. `[clear]` removes both speech plates. Cues placed before the first line set the opening picture.

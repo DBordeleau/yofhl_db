@@ -2,7 +2,7 @@
 // it reads comes through the live season source port, so this file is free of Next and of Fantrax's responses
 // (it borrows only the client's player name helper). Callers use the production binding in live-season.ts.
 import { roundName } from '../league';
-import { isFrozenSeason } from './cache-policy';
+import { fetchedAfterEnd, isFrozenSeason } from './cache-policy';
 import { PLAYOFF_FORMAT } from './config';
 import { playerName } from './fantrax-client';
 import {
@@ -284,11 +284,10 @@ export function createLiveSeason(source: LiveSeasonSource, options: { now?: () =
      */
     async function readWeekScores(week: SourceWeek, { core, stale }: CoreRead, now: number): Promise<WeekScores> {
         if (!stale) return source.weekScores(week, core);
-        const complete = (scores: WeekScores) => Date.parse(scores.fetchedAt) > Date.parse(week.endDate);
         const saved = stale.scores[week.number];
-        if (saved && complete(saved)) return saved;
+        if (saved && fetchedAfterEnd(saved, week)) return saved;
         const scores = await source.weekScores(week, core);
-        if (now > Date.parse(week.endDate) && !complete(scores)) throw new Error(`The scores for week ${week.number} were fetched before the week ended`);
+        if (now > Date.parse(week.endDate) && !fetchedAfterEnd(scores, week)) throw new Error(`The scores for week ${week.number} were fetched before the week ended`);
         return scores;
     }
 
@@ -367,13 +366,13 @@ export function createLiveSeason(source: LiveSeasonSource, options: { now?: () =
 
     /**
      * For the cron, /api/revalidate and the admin refresh: always captures. Publishes only if every Fantrax request
-     * succeeds and the capture differs from the saved snapshot apart from its fetch times; `changed` says which.
+     * succeeds and the capture differs from the saved snapshot by the change rule (`sameCapture`); `changed` says which.
      * `fetchedAt` is the capture's, whether or not it was published.
      */
     const refreshLiveSeason = (): Promise<CapturedSeason> => source.capture();
 
     /**
-     * For the evening cron: nothing to do once the live season is a frozen season and the next season hasn't been
+     * For the scheduled refreshes: nothing to do once the live season is a frozen season and the next season hasn't been
      * opened, which is answered from cache with no Fantrax request or query; otherwise a refresh, published only
      * if the capture changed.
      */
