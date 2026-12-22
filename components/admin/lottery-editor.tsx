@@ -94,7 +94,7 @@ export default function LotteryEditor({ initial, teams }: { initial: LotteryReco
                     <input type="datetime-local" className={`${control} max-w-full`} required value={dateTime} onChange={(event) => setDateTime(event.target.value)} />
                     <span className="text-xs font-normal text-ink-muted">Toronto / New York time. EST and EDT are handled automatically.</span>
                 </label>
-                <p className="text-sm leading-relaxed text-ink-muted md:col-span-2">The “Draft Lottery” navigation link appears 24 hours before the start, changes to a red Live badge during the reveal, then shows Results. You can share the room link as soon as you schedule it.</p>
+                <p className="text-sm leading-relaxed text-ink-muted md:col-span-2">There is no navigation link for the lottery. Share the room link as soon as you schedule it.</p>
             </fieldset>
             <fieldset disabled={pending || started} className="overflow-hidden rounded-3xl border border-line bg-white">
                 <legend className="sr-only">Starting draft order and lottery odds</legend>
@@ -140,7 +140,7 @@ export default function LotteryEditor({ initial, teams }: { initial: LotteryReco
             <div role="status" className={`text-sm font-semibold ${message.error ? 'text-rink-red' : 'text-[#1E7A4D]'}`}>{message.error ?? message.success}</div>
         </form>
         {confirmCancel && !started && <div className="rounded-2xl border border-rink-red/30 bg-white p-5">
-            <p className="font-bold">Cancel this scheduled lottery?</p><p className="mt-1 text-sm text-ink-muted">The navigation link and room will be taken offline.</p>
+            <p className="font-bold">Cancel this scheduled lottery?</p><p className="mt-1 text-sm text-ink-muted">The lottery room will be taken offline.</p>
             <div className="mt-3 flex gap-3"><button disabled={pending} className="min-h-11 rounded-xl bg-rink-red px-4 text-sm font-bold text-white" onClick={async () => {
                 setPending(true);
                 try {
