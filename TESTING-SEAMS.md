@@ -539,6 +539,15 @@ Test file patterns: `*.test.ts` `*.test.mjs`
 - Misses: the database read behind `getRecordBook`.
 - Seam builder: none. Each test states its inputs inline.
 
+## Record book filters
+
+- Module: the record book's filters.
+- Interface: `parseRecordFilter` and `recordFilterQuery`.
+- Path: `lib/records/`
+- Covers: which filter an address names, and that each filter has one query.
+- Misses: the record book page and `/api/records`, which `npm run test:routes:production` requests.
+- Seam builder: none. Each test states its inputs inline.
+
 ## Bundled skater categories
 
 - Module: the record book's bundled skater categories.

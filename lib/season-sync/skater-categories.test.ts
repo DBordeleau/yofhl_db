@@ -100,7 +100,7 @@ test('a failing or unexpected skater table writes nothing, standings and player 
 
 test("the record book's category records count the live season's stored totals, a player season with none contributes nothing, and a corrected total shows after the next run", async t => {
     const { league, fantrax, run, read, setPlayers, setSkaters } = await seasonSyncLeague(t);
-    const { getRecordBook } = await import('@/lib/records/data');
+    const { getRecords } = await import('@/lib/records/data');
     // 02f9l scored 53 goals in 2025–26, as the checked-in history has it
     await league.client.exec(`insert into league.players (id, name) values ('02f9l', 'Name 02f9l');
         insert into league.player_seasons (player_id, season_year, team_season_id, nhl_team, positions, fpts, fpg) values ('02f9l', 2026, 1, 'EDM', '{C}', 150, 2)`);
@@ -110,7 +110,7 @@ test("the record book's category records count the live season's stored totals, 
     await run(MID_SEASON);
 
     const goals = async () => {
-        const { records } = await read(() => getRecordBook({ stat: 'goals' }));
+        const { records } = await read(() => getRecords({ stat: 'goals' }));
         const list = (id: string) => records.find(record => record.id === id)!.entries.map(entry => [entry.id, entry.value, entry.detail]);
         return { season: list('player-season-goals'), career: list('player-career-goals') };
     };
@@ -127,7 +127,7 @@ test("the record book's category records count the live season's stored totals, 
 
 test('a stored player season missing one category total still counts each total it has, and the missing one is never zero', async t => {
     const { league, run, read, setPlayers, setSkaters } = await seasonSyncLeague(t);
-    const { getRecordBook } = await import('@/lib/records/data');
+    const { getRecords } = await import('@/lib/records/data');
     // 02f9l scored 53 goals and 74 assists in 2025–26, as the checked-in history has it
     await league.client.exec(`insert into league.players (id, name) values ('02f9l', 'Name 02f9l');
         insert into league.player_seasons (player_id, season_year, team_season_id, nhl_team, positions, fpts, fpg) values ('02f9l', 2026, 1, 'EDM', '{C}', 150, 2)`);
@@ -137,7 +137,7 @@ test('a stored player season missing one category total still counts each total 
     await league.client.exec(`update league.player_seasons set assists = null where player_id = '02f9l' and season_year = ${SEASON}`);
 
     const records = async (stat: 'goals' | 'assists') => {
-        const { records } = await read(() => getRecordBook({ stat }));
+        const { records } = await read(() => getRecords({ stat }));
         const list = (id: string) => records.find(record => record.id === id)!.entries.map(entry => [entry.id, entry.value, entry.detail]);
         return { season: list(`player-season-${stat}`), career: list(`player-career-${stat}`) };
     };

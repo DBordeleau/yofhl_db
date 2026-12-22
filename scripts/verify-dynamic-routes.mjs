@@ -209,7 +209,7 @@ try {
     });
 
     await check('known params return 200 and cache on repeat requests', async () => {
-        for (const p of ['/player/003fj', '/teams/5', '/season/2026', '/awards/Jagr_Cup', '/coachs-corner/2027-week-6-recap', '/compare/teams']) {
+        for (const p of ['/player/003fj', '/teams/5', '/season/2026', '/awards/Jagr_Cup', '/coachs-corner/2027-week-6-recap', '/compare/teams', '/records']) {
             const first = await fetch(`${base}${p}`);
             await first.text();
             assert.equal(first.status, 200, `${p} first hit expected 200, got ${first.status}`);
@@ -285,6 +285,30 @@ try {
         assert.equal(reval.status, 200, `revalidate expected 200, got ${reval.status}`);
         assert.equal((await meetings()).count, count + 1, 'The page should count the new game after its tags expire');
         assert.deepEqual(await meetings(), { cache: 'HIT', count: count + 1 }, 'The new page should be cached');
+    });
+
+    await check('the record book serves its cached page for any address until its tags expire, and filters through /api/records', async () => {
+        const page = async (query = '') => {
+            const res = await fetch(`${base}/records${query}`);
+            const html = await res.text();
+            assert.equal(res.status, 200, `/records${query} expected 200, got ${res.status}`);
+            return { cache: res.headers.get('x-nextjs-cache'), renamed: html.includes('Renamed Honkers') };
+        };
+        await page();
+        await pg.exec("update league.team_seasons set name = 'Renamed Honkers' where franchise_id = 6");
+        for (const query of ['', '?category=players&stat=goals', '?team=5']) {
+            assert.deepEqual(await page(query), { cache: 'HIT', renamed: false }, `/records${query} should stay cached until its tags expire`);
+        }
+        const reval = await fetch(`${base}/api/revalidate`, { method: 'POST', headers: { authorization: `Bearer ${REVALIDATE_SECRET}` } });
+        assert.equal(reval.status, 200, `revalidate expected 200, got ${reval.status}`);
+        assert.equal((await page()).renamed, true, 'The page should show the new name after its tags expire');
+        assert.deepEqual(await page(), { cache: 'HIT', renamed: true }, 'The new page should be cached');
+
+        const filtered = await fetch(`${base}/api/records?team=5`);
+        const { team, records } = await filtered.json();
+        assert.match(filtered.headers.get('cdn-cache-control') ?? '', /s-maxage/);
+        assert.equal(team, 5);
+        assert.deepEqual([...new Set(records.find(record => record.id === 'season-points').entries.map(entry => entry.team))], [5]);
     });
 
     console.log(`All ${results.length} dynamic-route production checks passed.`);
