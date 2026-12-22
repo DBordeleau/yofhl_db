@@ -9,7 +9,7 @@ The admin editor at `/admin/lottery` schedules the event and previews its presen
 3. Arrange every active team in the starting order with the arrows. The default order uses each franchise's latest season, sorting by wins, then points for, then franchise ID. The first four teams start with 40%, 30%, 20%, and 10% odds; review these defaults for the event.
 4. Select at least two lottery participants. Each selected team's odds must be positive, have no more than two decimal places, and sum to exactly 100%. Unselected teams remain in the draft order with `odds: null`.
 5. Open Preview presentation. Play from ten seconds before the start, pause/resume, restart, or choose View concluded lottery. The preview uses the same presentation and timing rules as the public room. It selects the last participant in the starting order as a sample winner and never saves or draws an event.
-6. Save the event and review the public room. The navigation link appears 24 hours before the start, but the room can be shared as soon as the event is scheduled.
+6. Save the event and review the public room. Share the room link directly, since the lottery is no longer listed in navigation.
 
 Every active franchise must appear exactly once in a saved order. Defunct franchises are excluded from new orders. Turning off Lottery for a team removes its odds, not its position in the full draft order.
 
@@ -27,7 +27,7 @@ After the start, the schedule, order, and odds are locked. Once the reveal and c
 
 There is one weighted draw for the first pick. The server uses `crypto.randomInt(10_000)` and the saved odds to choose the winner. That team moves to pick 1; every other team keeps its relative starting order. The presentation's later reveals do not run additional draws.
 
-The first request at or after the start persists the winner. This can be a room request or the navigation summary request. A database update checks the schedule, version, cancellation, and absence of an existing winner. Concurrent requests therefore read one saved result. If nobody requests the event at its start, the first later request settles it.
+The first request at or after the start persists the winner. A database update checks the schedule, version, cancellation, and absence of an existing winner. Concurrent requests therefore read one saved result. If nobody requests the event at its start, the first later request settles it.
 
 Viewers use database time returned as `serverNow`, advanced locally with a monotonic browser clock. Refreshing or joining late shows the current point in the same saved event. The public API omits unrevealed result assignments and withholds the winner ID until the final reveal; the original starting order and odds remain public.
 
@@ -52,13 +52,12 @@ The lottery page renders dynamically. `/api/lottery` uses `Cache-Control: no-sto
 
 - The room refreshes after each response, waiting one second during the live event and within 15 seconds of the start, or 15 seconds otherwise. Polling and the local display clock stop once the server confirms completion. Reload the page to see a subsequently scheduled event.
 - Hidden tabs pause room requests and clock updates. Returning to a visible, unfinished room or coming back online triggers a refresh. A failed request shows a reconnecting state and retries after 2.5 seconds. Requests time out after ten seconds.
-- The navigation summary checks every 30 seconds while visible and when the tab becomes visible again. The link includes the event's Eastern calendar year (for example, **2026 Draft Lottery**). Its badge changes from a countdown to **Live**, then **Concluded** five minutes after the scheduled start, independently of the draw animation. For the October 4, 2026 event, that is 7:35 PM Eastern. The local display clock updates every second, so it does not wait for the next summary request to change the badge.
 
 This is HTTP polling, with no WebSocket server or cron job to provision. A disconnected viewer catches up to the saved result on the next successful request. The application still depends on Vercel and Neon being available; the code does not guarantee uninterrupted delivery.
 
 An ordinary public read retrieves the event, current logos, and database time in one query. A draw adds the guarded write and one fresh read of the persisted result, preserving concurrent-draw protection and timed disclosure.
 
-To check a deployment, open the public room and inspect `/api/lottery?summary=1`. Use the admin preview to check animations and the concluded layout. Run rehearsals that schedule actual events against a separate database, since even a public read can settle a scheduled draw after its start.
+To check a deployment, open the public room and inspect `/api/lottery`. Use the admin preview to check animations and the concluded layout. Run rehearsals that schedule actual events against a separate database, since even a public read can settle a scheduled draw after its start.
 
 ## Implementation and tests
 

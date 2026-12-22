@@ -238,7 +238,6 @@ Pages call shared data functions directly. The JSON routes expose these public v
 | `GET /api/history` | Paginated transaction/draft feed for one player or franchise |
 | `GET /api/lottery` | Current lottery, server time, and only the results revealed so far |
 | `GET /api/lottery?id=<UUID>` | A specific non-cancelled lottery |
-| `GET /api/lottery?summary=1` | Event ID, start/end times, phase, and server time for navigation |
 | `POST /api/revalidate` | Authenticated league cache invalidation |
 
 `/api/history` requires exactly one of `franchise=<id>` or `player=<Fantrax ID>`. Optional filters are `kind=all|trade|free_agent|draft`, `season=<end year>`, and `page=<positive integer>`. Player and franchise detail responses do not embed this paginated feed; request it separately.
