@@ -30,6 +30,7 @@ export function rivalryGames(games: RivalryGame[], a: number, b: number) {
         .sort((x, y) => y.year - x.year || y.round - x.round);
 }
 
+// Reads only `assets`. The other fields are allowed so that a whole trade can be passed as an object literal.
 export function directAssets<T extends Pick<TradeAsset, 'from' | 'to'>>(trade: Partial<Omit<RivalryTrade, 'assets'>> & { assets: T[] }, a: number, b: number) {
     return trade.assets.filter(asset => (asset.from === a && asset.to === b) || (asset.from === b && asset.to === a));
 }

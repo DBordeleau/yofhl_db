@@ -61,7 +61,8 @@ function compactGames(games: RivalryGame[]): CompactGames {
         compact.home.push(side(home, homeName));
         compact.awayScores.push(awayScore);
         compact.homeScores.push(homeScore);
-        if (winner !== resultFromScores(away, home, awayScore, homeScore).winner || adjusted || note !== null) compact.recorded[position] = { winner, adjusted, note };
+        const expected = resultFromScores(away, home, awayScore, homeScore);
+        if (winner !== expected.winner || adjusted !== expected.adjusted || note !== expected.note) compact.recorded[position] = { winner, adjusted, note };
     });
     return compact;
 }
