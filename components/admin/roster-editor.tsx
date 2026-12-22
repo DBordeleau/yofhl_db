@@ -49,10 +49,14 @@ const RosterEditor: FC<{ year: number; championName: string; championAbbreviatio
         startTransition(async () => {
             try {
                 const result = await saveRoster(year, ids);
+                if ('error' in result) {
+                    setStatus({ kind: 'error', message: result.error });
+                    return;
+                }
                 setSaved(roster);
                 setStatus({ kind: 'saved', message: `Saved: ${result.saved} players get a ${championName} ring.` });
-            } catch (e) {
-                setStatus({ kind: 'error', message: e instanceof Error ? e.message : 'Saving failed.' });
+            } catch {
+                setStatus({ kind: 'error', message: 'Saving failed.' });
             }
         });
 

@@ -63,11 +63,15 @@ const EditableAwards: FC<{ year: number; awards: AdminAward[] }> = ({ year, awar
             try {
                 // only send awards that changed, so a save never touches the others
                 const changed = awards.filter((a) => (picks[a.id]?.id ?? null) !== (saved[a.id]?.id ?? null));
-                await saveAwards(year, changed.map((a) => ({ award: a.id, playerId: picks[a.id]?.id ?? null })));
+                const result = await saveAwards(year, changed.map((a) => ({ award: a.id, playerId: picks[a.id]?.id ?? null })));
+                if ('error' in result) {
+                    setStatus({ kind: 'error', message: result.error });
+                    return;
+                }
                 setSaved(picks);
                 setStatus({ kind: 'saved', message: `Saved ${changed.length} award${changed.length === 1 ? '' : 's'}.` });
-            } catch (e) {
-                setStatus({ kind: 'error', message: e instanceof Error ? e.message : 'Saving failed.' });
+            } catch {
+                setStatus({ kind: 'error', message: 'Saving failed.' });
             }
         });
 

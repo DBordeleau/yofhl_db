@@ -10,19 +10,33 @@ const PlayerPicker: FC<{ year: number; onPick: (player: AdminPlayer) => void; pl
     const id = useId();
     const [q, setQ] = useState('');
     const [results, setResults] = useState<AdminPlayer[]>([]);
+    const [error, setError] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
 
     useEffect(() => {
         if (q.trim().length < 2) {
             setResults([]);
+            setError(null);
             return;
         }
         let cancelled = false;
         const timer = setTimeout(async () => {
             setBusy(true);
+            setError(null);
             try {
                 const found = await findSeasonPlayers(year, q);
-                if (!cancelled) setResults(found);
+                if (cancelled) return;
+                if ('error' in found) {
+                    setResults([]);
+                    setError(found.error);
+                } else {
+                    setResults(found.players);
+                }
+            } catch {
+                if (!cancelled) {
+                    setResults([]);
+                    setError('Search failed. Reload the page and try again.');
+                }
             } finally {
                 if (!cancelled) setBusy(false);
             }
@@ -49,9 +63,10 @@ const PlayerPicker: FC<{ year: number; onPick: (player: AdminPlayer) => void; pl
             />
             {q.trim().length >= 2 && (
                 <div className="absolute z-20 mt-1.5 max-h-72 w-full overflow-y-auto rounded-2xl border border-line bg-white p-1.5 shadow-[0_24px_48px_-24px_rgba(31,39,69,.45)]">
-                    {busy && !shown.length && <div className="px-3 py-2.5 text-sm text-ink-muted">Searching…</div>}
-                    {!busy && !shown.length && <div className="px-3 py-2.5 text-sm text-ink-muted">No players found</div>}
-                    {shown.map((p) => (
+                    {busy && !shown.length && !error && <div className="px-3 py-2.5 text-sm text-ink-muted">Searching…</div>}
+                    {!busy && error && <div role="alert" className="px-3 py-2.5 text-sm font-semibold text-rink-red">{error}</div>}
+                    {!busy && !error && !shown.length && <div className="px-3 py-2.5 text-sm text-ink-muted">No players found</div>}
+                    {!error && shown.map((p) => (
                         <button
                             key={p.id}
                             type="button"

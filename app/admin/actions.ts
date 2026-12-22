@@ -3,11 +3,11 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import {
-    attemptAdminLogin, endSession, requireAdmin,
+    AdminSessionError, attemptAdminLogin, endSession, requireAdmin,
 } from '@/lib/admin/auth';
-import { searchSeasonPlayers } from '@/lib/admin/data';
+import { type AdminPlayer, searchSeasonPlayers } from '@/lib/admin/data';
 import * as curated from '@/lib/data/curated-edits';
-import { requireSameOrigin } from '@/lib/owner/same-origin';
+import { requireSameOrigin, SameOriginError } from '@/lib/owner/same-origin';
 
 const messages = {
     'unknown-season': "That season isn't in the database.",
@@ -42,31 +42,46 @@ export async function logout() {
     redirect('/admin');
 }
 
-export async function findSeasonPlayers(year: number, q: string) {
-    await requireAdmin();
-    return searchSeasonPlayers(year, String(q).slice(0, 60));
+// Return expected auth refusals as values so Next's production build doesn't replace their messages.
+const checkAdmin = async (): Promise<string | null> => {
+    try {
+        await requireAdmin();
+        return null;
+    } catch (error) {
+        if (error instanceof SameOriginError || error instanceof AdminSessionError) return error.message;
+        throw error;
+    }
+};
+
+export async function findSeasonPlayers(year: number, q: string): Promise<{ players: AdminPlayer[] } | { error: string }> {
+    const denied = await checkAdmin();
+    if (denied) return { error: denied };
+    return { players: await searchSeasonPlayers(year, String(q).slice(0, 60)) };
 }
 
 // replaces the season's championship roster with exactly these players
-export async function saveRoster(year: number, playerIds: string[]) {
-    await requireAdmin();
+export async function saveRoster(year: number, playerIds: string[]): Promise<{ saved: number } | { error: string }> {
+    const denied = await checkAdmin();
+    if (denied) return { error: denied };
     const result = await refreshingAdmin(curated.saveRoster(year, playerIds));
-    if (!result.ok) throw new Error(messages[result.reason]);
+    if (!result.ok) return { error: messages[result.reason] };
     return { saved: result.saved };
 }
 
 // one winner per award; a null player clears the award for the season
-export async function saveAwards(year: number, picks: { award: string; playerId: string | null }[]) {
-    await requireAdmin();
+export async function saveAwards(year: number, picks: { award: string; playerId: string | null }[]): Promise<{ saved: number } | { error: string }> {
+    const denied = await checkAdmin();
+    if (denied) return { error: denied };
     const result = await refreshingAdmin(curated.saveAwards(year, picks));
-    if (!result.ok) throw new Error(messages[result.reason]);
+    if (!result.ok) return { error: messages[result.reason] };
     return { saved: result.saved };
 }
 
 // winner: 'score' follows the score, or a franchise id to override it; an empty note with 'score' removes the correction
-export async function saveMatchup(year: number, matchupId: number, winner: 'score' | number, note: string) {
-    await requireAdmin();
+export async function saveMatchup(year: number, matchupId: number, winner: 'score' | number, note: string): Promise<{ saved: true } | { error: string }> {
+    const denied = await checkAdmin();
+    if (denied) return { error: denied };
     const result = await refreshingAdmin(curated.saveMatchup(year, matchupId, winner, note));
-    if (!result.ok) throw new Error(messages[result.reason]);
+    if (!result.ok) return { error: messages[result.reason] };
     return { saved: true };
 }

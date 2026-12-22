@@ -26,11 +26,15 @@ const GameReview: FC<{ year: number; game: AdminGame; roundName: string }> = ({ 
     const save = () =>
         startTransition(async () => {
             try {
-                await saveMatchup(year, game.id, winner, note);
+                const result = await saveMatchup(year, game.id, winner, note);
+                if ('error' in result) {
+                    setStatus({ kind: 'error', message: result.error });
+                    return;
+                }
                 setSaved({ winner, note: note.trim() });
                 setStatus({ kind: 'saved', message: 'Saved.' });
-            } catch (e) {
-                setStatus({ kind: 'error', message: e instanceof Error ? e.message : 'Saving failed.' });
+            } catch {
+                setStatus({ kind: 'error', message: 'Saving failed.' });
             }
         });
 

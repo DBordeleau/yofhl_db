@@ -123,8 +123,13 @@ export const isAdmin = async () => {
     return same(signature, sign(expires));
 };
 
+/** Thrown when an admin server action runs without a valid admin session. */
+export class AdminSessionError extends Error {
+    constructor() { super('Your admin session has expired. Sign in again.'); this.name = 'AdminSessionError'; }
+}
+
 // every admin server action starts with this
 export const requireAdmin = async () => {
     await requireSameOrigin();
-    if (!(await isAdmin())) throw new Error('Your admin session has expired. Sign in again.');
+    if (!(await isAdmin())) throw new AdminSessionError();
 };
