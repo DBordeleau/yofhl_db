@@ -176,7 +176,7 @@ try {
         // Warm the single shared /_not-found route-cache entry once so we can verify unknown params add zero files.
         await (await fetch(`${base}/__not-found-warmup`)).text();
         const beforeFiles = new Set(await routeCacheFiles());
-        for (const p of ['/player/zz12086', '/teams/9999', '/season/1800', '/awards/Not_An_Award', '/coachs-corner/Not_An_Episode!']) {
+        for (const p of ['/player/zz12086', '/teams/9999', '/season/1800', '/awards/Not_An_Award', '/coachs-corner/Not_An_Episode!', '/records/game/not-a-game-1']) {
             const first = await fetch(`${base}${p}`);
             await first.text();
             const cc = first.headers.get('cache-control') ?? '';
@@ -206,6 +206,16 @@ try {
         const addedData = (await dataCacheFiles()).filter(f => !dataBefore.has(f));
         assert.deepEqual(addedData, [], `Unknown episode slug added Data Cache files: ${addedData.join(', ')}`);
         assert.equal(sqlQueries, queriesBefore, 'Unknown episode slug should not query Postgres when published list is warm');
+    });
+
+    await check('a known game ID returns 200 and caches its matchup record page on the first visit', async () => {
+        const first = await fetch(`${base}/records/game/-20190100`);
+        await first.text();
+        assert.equal(first.status, 200, `/records/game/-20190100 first hit expected 200, got ${first.status}`);
+        const second = await fetch(`${base}/records/game/-20190100`);
+        await second.text();
+        assert.equal(second.status, 200, `/records/game/-20190100 second hit expected 200, got ${second.status}`);
+        assert.equal(second.headers.get('x-nextjs-cache'), 'HIT', `/records/game/-20190100 second hit expected x-nextjs-cache=HIT, got ${second.headers.get('x-nextjs-cache')}`);
     });
 
     await check('known params return 200 and cache on repeat requests', async () => {

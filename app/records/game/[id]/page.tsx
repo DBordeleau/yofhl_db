@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import TeamBadge from '@/components/team-badge';
@@ -10,17 +11,21 @@ import { getSeasonArchive } from '@/lib/data/league';
 import { teamComparisonHref } from '@/lib/compare/state';
 import { matchupRecordMetadata } from '@/lib/page-metadata';
 
-export const dynamic = 'force-dynamic';
+// Generate each URL on first visit, then cache it until league data invalidates
+// it. New matchup records remain available without a new deployment.
+export function generateStaticParams() { return []; }
+
+const loadRecordGame = cache(getRecordGame);
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
-    const found = await getRecordGame((await params).id);
+    const found = await loadRecordGame((await params).id);
     return matchupRecordMetadata(found?.game ?? null);
 }
 
 export default async function RecordGame({ params }: { params: Promise<{ id: string }> }) {
 
     const { id } = await params;
-    const found = await getRecordGame(id);
+    const found = await loadRecordGame(id);
     if (!found) notFound();
     const { source, game, week, format } = found;
     const season = (await getSeasonArchive()).published.find(row => row.year === game.year);

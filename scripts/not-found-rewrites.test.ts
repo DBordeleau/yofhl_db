@@ -36,6 +36,9 @@ test('a known param reaches its page on a visit and on an in-app navigation', as
         '/awards/Prime_Minister’s_Trophy',
         '/awards/Prime_Minister%E2%80%99s_Trophy',
         '/coachs-corner/2027-week-6-recap',
+        '/records/game/-20190100',
+        '/records/game/7',
+        '/records/game/1234',
     ];
     assert.deepEqual(known.flatMap(navigations).filter(path => rewritten(regexes, path)), []);
 });
@@ -48,6 +51,12 @@ test('an unknown or malformed param gets the 404 on a visit and on an in-app nav
         '/season/1800',
         '/awards/Not_An_Award',
         '/coachs-corner/Not_An_Episode!',
+        '/records/game/not-a-game-1',
+        '/records/game/0',
+        '/records/game/007',
+        '/records/game/--5',
+        '/records/game/1.5',
+        '/records/game/12345678901',
     ];
     assert.deepEqual(unknown.flatMap(navigations).filter(path => !rewritten(regexes, path)), []);
 });
