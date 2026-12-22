@@ -47,7 +47,7 @@ export default async function RootLayout({
   ]);
   return (
     <html lang="en">
-      <body className={`${archivo.variable} min-h-screen overflow-x-hidden bg-ice font-sans text-ink antialiased`}>
+      <body className={`${archivo.variable} min-h-screen overflow-x-clip bg-ice font-sans text-ink antialiased`}>
         <Header
           listedAwards={listedAwards.map(awardSummary)}
           latestCoachsCornerEpisode={episodes[0] ? episodeSeenKey(episodes[0]) : null}

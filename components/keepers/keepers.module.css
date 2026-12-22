@@ -1,6 +1,4 @@
 .editor { color: #12182e; }
-/* Keep the page's counters sticky without a separate body scroll container. */
-:global(body):has(.editor) { overflow-x: clip; }
 .hero { display: flex; align-items: center; gap: 20px; padding: 28px; color: white; background: #121c34; border-radius: 16px 16px 0 0; border-top: 4px solid #c8102e; }
 .hero > div { min-width: 0; }
 .eyebrow { font-size: 12px; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; color: #a9ccea; }
