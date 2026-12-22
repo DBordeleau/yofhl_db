@@ -8,7 +8,7 @@ import { useSearchParams } from 'next/navigation';
 import CompareTabs from '@/components/compare/compare-tabs';
 import ExploreNext from '@/components/explore-next';
 import ShareButton from '@/components/share/share-button';
-import { teamComparisonHref, teamComparisonState } from '@/lib/compare/state';
+import { teamComparisonHref, teamComparisonParams, teamComparisonState } from '@/lib/compare/state';
 import { teamComparisonShareCard } from '@/lib/share/model';
 import { FiArrowRight, FiChevronDown, FiRepeat } from 'react-icons/fi';
 import TeamBadge from '@/components/team-badge';
@@ -39,7 +39,7 @@ const neverChanges = () => () => {};
 /** False in the cached HTML and the render that hydrates it, then true. It is true from the start when a visitor arrives from another page on the site. */
 const useAddressReady = () => useSyncExternalStore(neverChanges, () => true, () => false);
 // Runs while the HTML is parsed, before the default pair can be painted. The stylesheet turns the marked page into a placeholder.
-const markPending = `if(/[?&](a|b|stage)=/.test(location.search))document.currentScript.parentElement.dataset.pending=''`;
+const markPending = `if(/[?&](${teamComparisonParams.join('|')})=/.test(location.search))document.currentScript.parentElement.dataset.pending=''`;
 
 // Eases the scoreboard numbers up from zero whenever the matchup changes, once the matchup is the one the address names.
 function useCountUp(key: string, ready: boolean) {

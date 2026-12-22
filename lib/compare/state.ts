@@ -23,11 +23,14 @@ export function comparisonHref(state: ComparisonState) {
     return `/compare/players${params.size ? `?${params}` : ''}`;
 }
 
+/** Every parameter a Compare teams address can carry. An address with none of them opens the default pair and stage. */
+export const teamComparisonParams = ['a', 'b', 'stage'] as const;
 export function teamComparisonState(params: Pick<URLSearchParams, 'get'>, teamIds: number[]) {
-    const a = teamIds.find(id => String(id) === params.get('a')) ?? (teamIds.includes(4) ? 4 : teamIds[0]);
-    const b = teamIds.find(id => String(id) === params.get('b') && id !== a)
+    const read = (name: typeof teamComparisonParams[number]) => params.get(name);
+    const a = teamIds.find(id => String(id) === read('a')) ?? (teamIds.includes(4) ? 4 : teamIds[0]);
+    const b = teamIds.find(id => String(id) === read('b') && id !== a)
         ?? (teamIds.includes(5) && a !== 5 ? 5 : teamIds.find(id => id !== a)!);
-    return { a, b, stage: params.get('stage') === 'playoff' ? 'playoff' as const : 'regular' as const };
+    return { a, b, stage: read('stage') === 'playoff' ? 'playoff' as const : 'regular' as const };
 }
 export const teamComparisonHref = (a: number, b?: number, stage: 'regular' | 'playoff' = 'regular') =>
     `/compare/teams?a=${a}${b === undefined ? '' : `&b=${b}`}&stage=${stage}`;
