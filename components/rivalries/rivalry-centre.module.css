@@ -211,14 +211,12 @@
 
 /* ---------- placeholder ---------- */
 /* The page's script marks it pending when the address names a pair or a stage, until that head-to-head is drawn.
-   It keeps the default pair's layout and hides whatever depends on the pair. Hidden parts are also out of reach of screen readers and focus. */
-.page[data-pending] :is(.plate > :first-child, .selectWrap > *, .scoreboard, .stageTabs, .split, .side, .heroBadge > *, .score > *, .tug > *, .titleGroup > span, .card > :not(.cardHeading), .chartArea > *),
-.page[data-pending] > nav:last-child li { visibility: hidden; }
-.page[data-pending] :is(.scoreTop, .arena, .heroBadge, .score, .tug, .chartArea) { visibility: visible; }
+   It keeps the default pair's layout and hides whatever depends on the pair. Hidden parts are also out of reach of screen readers and focus.
+   A team name's length sets the arena's height and where its contents sit, so the empty arena is the last part shown: nothing visible can move when the pair is drawn. */
+.page[data-pending] :is(.plate > :first-child, .selectWrap > *, .scoreboard, .stageTabs, .arena > *, .scoreboard ~ *) { visibility: hidden; }
+.page[data-pending] :is(.scoreTop, .arena) { visibility: visible; }
 .page[data-pending] .selectWrap { border-radius: 4px; background: #eef2f7; }
 .page[data-pending] .arena { background: #16233b; }
-.page[data-pending] .heroBadge { border-radius: 50%; background: #ffffff14; }
-.page[data-pending] .tug { background: var(--navy-deep); }
 /* The bars grow once the page is revealed, not while they are hidden. */
 .page[data-pending] .bar i { animation: none; }
 
