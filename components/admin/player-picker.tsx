@@ -11,8 +11,10 @@ const PlayerPicker: FC<{ year: number; onPick: (player: AdminPlayer) => void; pl
     const [q, setQ] = useState('');
     const [results, setResults] = useState<AdminPlayer[]>([]);
     const [busy, setBusy] = useState(false);
+    const [error, setError] = useState('');
 
     useEffect(() => {
+        setError('');
         if (q.trim().length < 2) {
             setResults([]);
             return;
@@ -22,7 +24,13 @@ const PlayerPicker: FC<{ year: number; onPick: (player: AdminPlayer) => void; pl
             setBusy(true);
             try {
                 const found = await findSeasonPlayers(year, q);
-                if (!cancelled) setResults(found);
+                if (cancelled) return;
+                setResults('error' in found ? [] : found.players);
+                if ('error' in found) setError(found.error);
+            } catch {
+                if (cancelled) return;
+                setResults([]);
+                setError('Could not search players. Please try again.');
             } finally {
                 if (!cancelled) setBusy(false);
             }
@@ -50,7 +58,8 @@ const PlayerPicker: FC<{ year: number; onPick: (player: AdminPlayer) => void; pl
             {q.trim().length >= 2 && (
                 <div className="absolute z-20 mt-1.5 max-h-72 w-full overflow-y-auto rounded-2xl border border-line bg-white p-1.5 shadow-[0_24px_48px_-24px_rgba(31,39,69,.45)]">
                     {busy && !shown.length && <div className="px-3 py-2.5 text-sm text-ink-muted">Searching…</div>}
-                    {!busy && !shown.length && <div className="px-3 py-2.5 text-sm text-ink-muted">No players found</div>}
+                    {error && <div role="alert" className="px-3 py-2.5 text-sm text-rink-red">{error}</div>}
+                    {!busy && !error && !shown.length && <div className="px-3 py-2.5 text-sm text-ink-muted">No players found</div>}
                     {shown.map((p) => (
                         <button
                             key={p.id}

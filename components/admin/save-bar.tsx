@@ -20,7 +20,7 @@ const SaveBar: FC<{ dirty: boolean; pending: boolean; status: SaveStatus; onSave
                 Undo changes
             </button>
         )}
-        <span className="text-sm font-semibold" role="status" aria-live="polite">
+        <span className="flex flex-wrap gap-x-3 text-sm font-semibold" role="status" aria-live="polite">
             {dirty && !pending && <span className="text-gold-deep">Unsaved changes</span>}
             {!dirty && status.kind === 'saved' && <span className="text-[#1E7A4D]">{status.message}</span>}
             {status.kind === 'error' && <span className="text-rink-red">{status.message}</span>}
