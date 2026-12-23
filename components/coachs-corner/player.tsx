@@ -4,6 +4,7 @@ import { THEME_URL } from '@/lib/coachs-corner/media';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FiMaximize, FiMinimize, FiPause, FiPlay, FiRotateCcw, FiSkipBack, FiSkipForward, FiVolume2, FiVolumeX } from 'react-icons/fi';
+import { holdPage } from '@/components/hold-page';
 import ShareButton from '@/components/share/share-button';
 import type { ShareCard } from '@/lib/share/model';
 import { CAST } from '@/lib/coachs-corner/cast';
@@ -197,8 +198,7 @@ export default function Player({ episode, episodeKey, teams, players = [], flash
         const root = rootRef.current;
         if (!expanded || !root) return;
         const previousFocus = document.activeElement as HTMLElement | null;
-        const overflow = document.documentElement.style.overflow;
-        document.documentElement.style.overflow = 'hidden';
+        const releasePage = holdPage();
         // Keep the expanded view modal without remounting the running player.
         const siblings = new Map<HTMLElement, boolean>();
         for (let branch: HTMLElement = root; branch.parentElement; branch = branch.parentElement) {
@@ -224,7 +224,7 @@ export default function Player({ episode, episodeKey, teams, players = [], flash
         document.addEventListener('keydown', onKey);
         return () => {
             document.removeEventListener('keydown', onKey);
-            document.documentElement.style.overflow = overflow;
+            releasePage();
             siblings.forEach((inert, sibling) => { sibling.inert = inert; });
             if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
         };

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { FiHome, FiShield, FiUser, FiMoreHorizontal, FiX } from 'react-icons/fi';
+import { holdPage } from '@/components/hold-page';
 import { isPrivateRoute } from '@/lib/navigation';
 import styles from './mobile-nav.module.css';
 
@@ -41,8 +42,7 @@ export default function MobileNav({ sheets }: { sheets: Record<MobileSheet, Reac
     // an open sheet holds the page still, takes focus and closes on Escape
     useEffect(() => {
         if (!open) return;
-        const overflow = document.body.style.overflowY;
-        document.body.style.overflowY = 'hidden';
+        const releasePage = holdPage();
         sheet.current?.focus({ preventScroll: true });
         const onKey = (event: KeyboardEvent) => {
             if (event.key !== 'Escape') return;
@@ -51,7 +51,7 @@ export default function MobileNav({ sheets }: { sheets: Record<MobileSheet, Reac
         };
         document.addEventListener('keydown', onKey);
         return () => {
-            document.body.style.overflowY = overflow;
+            releasePage();
             document.removeEventListener('keydown', onKey);
         };
     }, [open]);
