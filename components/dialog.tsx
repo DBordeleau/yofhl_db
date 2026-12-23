@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { FiX } from 'react-icons/fi';
+import { holdPage } from '@/components/hold-page';
 import styles from './dialog.module.css';
 
 export default function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
@@ -10,12 +11,11 @@ export default function Dialog({ title, onClose, children }: { title: string; on
     useEffect(() => {
         const element = dialog.current!;
         const previousFocus = document.activeElement as HTMLElement | null;
-        const overflow = document.body.style.overflowY;
         element.showModal();
-        document.body.style.overflowY = 'hidden';
+        const releasePage = holdPage();
         return () => {
             element.close();
-            document.body.style.overflowY = overflow;
+            releasePage();
             if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
         };
     }, []);
