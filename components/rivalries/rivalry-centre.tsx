@@ -41,8 +41,10 @@ function useCountUp(key: string, ready: boolean) {
     useEffect(() => {
         if (!ready || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
         let frame = 0;
-        const start = performance.now();
+        let start: number | undefined;
         const step = (now: number) => {
+            // A frame's timestamp can be earlier than performance.now() was when the frame was requested, so the first frame sets the start.
+            start ??= now;
             const next = Math.min(1, (now - start) / 900);
             setProgress(next);
             if (next < 1) frame = requestAnimationFrame(step);
