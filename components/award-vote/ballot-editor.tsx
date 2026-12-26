@@ -11,16 +11,14 @@ import type { BallotActionResult } from '@/app/owner/ballot/actions';
 import { ballotProblems, rankedAwards, withCandidates, type BallotProblem, type RankedAward } from '@/lib/award-vote/ballot';
 import type { BallotRankings, OwnerBallotView } from '@/lib/award-vote/create-award-vote';
 import { createBallotSaveQueue } from '@/lib/award-vote/draft-queue';
+import { easternTime } from '@/lib/award-vote/eastern-time';
 import { teamCandidateId, type VotedAwardId } from '@/lib/award-vote/model';
 import { refreshOwnerNavigation } from '@/lib/owner/navigation';
 
 type View = Extract<OwnerBallotView, { status: 'ballot' }>;
 type Action = (seasonYear: number, rankings: BallotRankings) => Promise<BallotActionResult>;
 
-const easternFormat = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'America/Toronto', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
-});
-const eastern = (iso: string) => `${easternFormat.format(new Date(iso))} ET`;
+const eastern = (iso: string) => `${easternTime(iso)} ET`;
 
 const list = (items: (string | number)[]) => items.length < 2 ? String(items[0] ?? '') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
 

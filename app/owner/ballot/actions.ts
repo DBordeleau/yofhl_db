@@ -1,5 +1,6 @@
 'use server';
 
+import { revalidatePath } from 'next/cache';
 import { awardVote } from '@/lib/award-vote/award-vote';
 import type { BallotProblem, BallotWriteRejection } from '@/lib/award-vote/create-award-vote';
 
@@ -42,7 +43,10 @@ export async function submitBallot(seasonYear: number, rankings: unknown): Promi
     if (!isWhole(seasonYear)) return { error: 'Reload the page and try again.' };
     try {
         const result = await awardVote.submitBallot({ seasonYear, rankings });
-        if (result.ok) return result;
+        if (result.ok) {
+            revalidatePath('/owner/ballot');
+            return result;
+        }
         if (result.reason === 'incomplete') return { error: 'Your ballot is not complete yet.', problems: result.problems };
         return { error: messages[result.reason], fix: fixes[result.reason] };
     } catch {
