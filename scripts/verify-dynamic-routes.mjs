@@ -230,6 +230,28 @@ try {
         }
     });
 
+    await check('pages and link previews built on demand set a one-day lifetime', async () => {
+        // Next adds a suffix to the season preview's address, because its page is in a route group.
+        const season = await (await fetch(`${base}/season/2026`)).text();
+        const seasonPreview = season.match(/\/season\/2026\/opengraph-image[^"?]*/)?.[0];
+        assert.ok(seasonPreview, '/season/2026 should name its link preview');
+        for (const p of ['/player/003fj', '/player/003fj/opengraph-image', '/records/game/-20190100', '/coachs-corner/2027-week-6-recap',
+            '/coachs-corner/2027-week-6-recap/opengraph-image', '/teams/5/opengraph-image', seasonPreview]) {
+            const res = await fetch(`${base}${p}`);
+            await res.arrayBuffer();
+            assert.equal(res.status, 200, `${p} expected 200, got ${res.status}`);
+            const cc = res.headers.get('cache-control') ?? '';
+            assert.match(cc, /s-maxage=86400\b/, `${p} Cache-Control was "${cc}"`);
+        }
+    });
+
+    await check('robots.txt is served as plain text', async () => {
+        const res = await fetch(`${base}/robots.txt`);
+        assert.equal(res.status, 200, `/robots.txt expected 200, got ${res.status}`);
+        assert.match(res.headers.get('content-type') ?? '', /^text\/plain/);
+        assert.equal(await res.text(), await readFile(path.join(root, 'public/robots.txt'), 'utf8'));
+    });
+
     await check('redirects, link previews, and public Coach\'s Corner media are unaffected by rewrites', async () => {
         const wrapped = await fetch(`${base}/player/*003fj*`, { redirect: 'manual' });
         assert.equal(wrapped.status, 308, `wrapped player ID expected 308, got ${wrapped.status}`);

@@ -27,6 +27,11 @@ export async function generateStaticParams() {
     return (await getTopPlayerIds(50)).map(({ id }) => ({ ID: id }));
 }
 
+// One day, set explicitly. Vercel keeps an on-demand page that sets no revalidate time for one second, so almost every
+// request rebuilt it, at the cost of a function run and sometimes an ISR write. Its cache tags still expire it as soon as
+// its data changes.
+export const revalidate = 86400;
+
 // 2018–19 through 2023–24 Player Stats CSVs: 2,177.50 FPts, with 36 players ahead.
 const JOHNNY_GAUDREAU_HISTORICAL_RANK_NOTE = '#37 on August 29, 2024';
 

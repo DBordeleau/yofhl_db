@@ -3,8 +3,8 @@ import { ImageResponse } from 'next/og';
 import sharp from 'sharp';
 import { formatFpts, plural, positionNames, seasonLabel } from '../league';
 import { paletteFor, rgba, type TeamColours } from '../team-branding';
-import { BRAND_SLAB, GOLD, Glow, ICE, loadPreviewFonts, pngDataUrl, PREVIEW_BACKGROUND, PREVIEW_HEIGHT, PREVIEW_WIDTH,
-    publicArt, Slab } from './preview';
+import { BRAND_SLAB, GOLD, Glow, ICE, loadPreviewFonts, pngDataUrl, PREVIEW_BACKGROUND, PREVIEW_HEADERS, PREVIEW_HEIGHT,
+    PREVIEW_WIDTH, publicArt, Slab } from './preview';
 import { SHARE_SITE, type PlayerShareCard, type SeasonShareCard, type ShareTeam, type TeamShareCard } from './model';
 
 // The link preview of a player, team or season page: the page's share card data in the landscape every preview shares
@@ -219,7 +219,5 @@ export async function renderLinkPreview(card: PlayerShareCard | TeamShareCard | 
     palettes: Record<number, TeamColours>): Promise<ImageResponse> {
     const [frame, fonts] = await Promise.all([frameFor(card), loadPreviewFonts()]);
     return new ImageResponse(<Frame frame={frame} colours={paletteFor(palettes, card.team)} />,
-        // The og:image URL doesn't change when the page's data does, so nothing between here and an unfurler may keep
-        // this as immutable (next/og's default). The route's tag-cached lookups still serve it until a sync expires them.
-        { width: W, height: H, fonts, headers: { 'cache-control': 'public, max-age=0, must-revalidate' } });
+        { width: W, height: H, fonts, headers: PREVIEW_HEADERS });
 }

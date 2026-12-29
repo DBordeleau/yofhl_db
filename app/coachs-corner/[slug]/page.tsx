@@ -10,6 +10,8 @@ type Props = { params: Promise<{ slug: string }> };
 // Generate each URL on first visit, then cache it until publication invalidates
 // it. New episode slugs remain available without a new deployment.
 export function generateStaticParams() { return []; }
+// One day, set explicitly: app/player/[ID]/page.tsx says why.
+export const revalidate = 86400;
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
     const episode = await getPublishedEpisode((await params).slug);
