@@ -3,8 +3,8 @@ import { ImageResponse } from 'next/og';
 import { ART_FRAME, artFor, lapelFor, type CharacterId, type Pose } from '../coachs-corner/cast';
 import { POPPY, POPPY_TILT, type PoppyShape } from '../coachs-corner/poppy';
 import { artUrl } from '../coachs-corner/media';
-import { BLUE, BRAND_SLAB, GOLD, Glow, ICE, loadPreviewFonts, NAVY, pngDataUrl, PREVIEW_BACKGROUND, PREVIEW_HEIGHT,
-    PREVIEW_WIDTH, publicArt, RED, Slab } from './preview';
+import { BLUE, BRAND_SLAB, GOLD, Glow, ICE, loadPreviewFonts, NAVY, pngDataUrl, PREVIEW_BACKGROUND, PREVIEW_HEADERS,
+    PREVIEW_HEIGHT, PREVIEW_WIDTH, publicArt, RED, Slab } from './preview';
 import type { EpisodeShareCard } from './model';
 
 // An episode's link preview: the episode share card's data in the landscape every preview shares (./preview.tsx).
@@ -103,8 +103,6 @@ export async function renderEpisodePreview(card: EpisodeShareCard): Promise<Imag
                 </div>}
             </div>
         </div>,
-        // The og:image URL doesn't change when an episode is republished, so nothing between here and an unfurler may keep
-        // this as immutable (next/og's default). The page's tag-cached render still serves it until publication expires it.
-        { width: W, height: H, fonts, headers: { 'cache-control': 'public, max-age=0, must-revalidate' } },
+        { width: W, height: H, fonts, headers: PREVIEW_HEADERS },
     );
 }

@@ -15,6 +15,8 @@ export const contentType = 'image/png';
 
 // Rendered on the first unfurl, then cached until a sync invalidates it, like the page.
 export function generateStaticParams() { return []; }
+// One day, set explicitly: app/player/[ID]/page.tsx says why.
+export const revalidate = 86400;
 
 export default async function Image({ params }: { params: Promise<{ year: string }> }) {
     const { year } = await params;

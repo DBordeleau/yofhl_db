@@ -14,6 +14,8 @@ export const contentType = 'image/png';
 
 // Rendered on the first unfurl, then cached until publication invalidates it, like the page.
 export function generateStaticParams() { return []; }
+// One day, set explicitly: app/player/[ID]/page.tsx says why.
+export const revalidate = 86400;
 
 export default async function Image({ params }: { params: Promise<{ slug: string }> }) {
     const episode = await getPublishedEpisode((await params).slug);

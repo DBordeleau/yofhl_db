@@ -37,4 +37,6 @@ test("a republished episode's preview is revalidated rather than cached as immut
     const cacheControl = (await renderEpisodePreview(week6)).headers.get('cache-control') ?? '';
     assert.doesNotMatch(cacheControl, /immutable/);
     assert.match(cacheControl, /max-age=0/);
+    // Vercel keeps it for the day its route sets as `revalidate`
+    assert.match(cacheControl, /s-maxage=86400\b/);
 });

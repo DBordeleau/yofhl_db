@@ -14,6 +14,8 @@ import { matchupRecordMetadata } from '@/lib/page-metadata';
 // Generate each URL on first visit, then cache it until league data invalidates
 // it. New matchup records remain available without a new deployment.
 export function generateStaticParams() { return []; }
+// One day, set explicitly: app/player/[ID]/page.tsx says why.
+export const revalidate = 86400;
 
 const loadRecordGame = cache(getRecordGame);
 

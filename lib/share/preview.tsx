@@ -9,6 +9,14 @@ import sharp from 'sharp';
 // shapes in the browser; colours and type follow it.
 
 export const PREVIEW_WIDTH = 1200, PREVIEW_HEIGHT = 630;
+
+/**
+ * A link preview's response headers. The og:image URL doesn't change when the page's data does, so nothing between here
+ * and an unfurler may keep the image as immutable (next/og's default). `s-maxage` is for Vercel, which removes it: the
+ * one day each preview route sets as its `revalidate`, which Next leaves out of a Cache-Control header it didn't write.
+ */
+export const PREVIEW_HEADERS = { 'cache-control': 'public, max-age=0, must-revalidate, s-maxage=86400' };
+
 export const NAVY = '#0b1426', ICE = '#b6dcf5', GOLD = '#f3d995', RED = '#c8102e', BLUE = '#3d8bda';
 
 /** the navy the share cards sit on, lightest at the top */
